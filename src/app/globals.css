@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #07070d;
-  --surface: #0e0e17;
-  --surface-2: #151521;
-  --border: #23233a;
-  --foreground: #ececf3;
-  --muted: #9a9ab0;
+  /* Midnight: deep navy rather than plain black, so the dark theme reads as a night sky. */
+  --background: #040714;
+  --surface: #0a1024;
+  --surface-2: #121a36;
+  --border: #1f2a4d;
+  --foreground: #eef0fa;
+  --muted: #98a2c4;
   --accent: #b12732; /* TPM Williams red, sampled from the logo */
   --accent-hover: #961f29;
-  --glow: rgba(177, 39, 50, 0.14);
+  --glow: rgba(196, 44, 58, 0.34);
   color-scheme: dark;
 }
 
@@ -38,7 +39,7 @@
   --accent: #8a6a2b;
   --accent-hover: #735723;
   --accent-soft: #d6b46a;
-  --glow: rgba(214, 180, 106, 0.12);
+  --glow: rgba(214, 180, 106, 0.2);
   --color-rose-300: #e0c588;
   --color-rose-400: #d6b46a;
   --color-rose-500: #b8913f;
@@ -74,18 +75,64 @@
 }
 
 body {
-  background:
-    radial-gradient(1200px 600px at 70% -10%, var(--glow), transparent 60%),
-    radial-gradient(900px 500px at 10% 110%, rgba(56, 189, 248, 0.08), transparent 60%),
-    var(--background);
-  background-attachment: fixed;
+  background: var(--background);
   color: var(--foreground);
   min-height: 100vh;
 }
 
+/* The backdrop sits on fixed layers behind the page, so it stays still while content scrolls
+   (background-attachment: fixed is unreliable on phones). */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Sky: an indigo night with the brand colour glowing at one corner, a moonlit haze and a cold blue horizon. */
+body::before {
+  background:
+    radial-gradient(720px 460px at 86% -8%, var(--glow), transparent 64%),
+    radial-gradient(1000px 640px at 12% -20%, rgba(79, 70, 229, 0.34), transparent 62%),
+    radial-gradient(620px 380px at 52% 8%, rgba(148, 163, 255, 0.1), transparent 70%),
+    radial-gradient(1300px 560px at 50% 122%, rgba(34, 211, 238, 0.16), transparent 62%),
+    linear-gradient(180deg, #080d2a 0%, #050920 38%, #03061a 70%, #02040f 100%);
+}
+
+/* Stars: two tiled layers of small dots (generated once, fixed positions). Different tile sizes keep
+   the pattern from repeating visibly. */
+body::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Ccircle cx='335' cy='158' r='0.7' fill='%23fff' opacity='0.74'/%3E%3Ccircle cx='100' cy='378' r='0.8' fill='%23fde7e9' opacity='0.38'/%3E%3Ccircle cx='223' cy='42' r='0.5' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='250' cy='96' r='0.8' fill='%23fde7e9' opacity='0.6'/%3E%3Ccircle cx='130' cy='232' r='1.0' fill='%23fff' opacity='0.73'/%3E%3Ccircle cx='410' cy='54' r='0.6' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='300' cy='433' r='0.6' fill='%23fde7e9' opacity='0.67'/%3E%3Ccircle cx='319' cy='189' r='0.5' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='385' cy='103' r='0.8' fill='%23fde7e9' opacity='0.78'/%3E%3Ccircle cx='65' cy='214' r='0.7' fill='%23bae6fd' opacity='0.76'/%3E%3Ccircle cx='325' cy='480' r='0.8' fill='%23e0e7ff' opacity='0.9'/%3E%3Ccircle cx='310' cy='258' r='1.3' fill='%23fff' opacity='0.46'/%3E%3Ccircle cx='87' cy='311' r='0.8' fill='%23e0e7ff' opacity='0.65'/%3E%3Ccircle cx='463' cy='298' r='0.8' fill='%23fff' opacity='0.94'/%3E%3Ccircle cx='432' cy='172' r='1.3' fill='%23bae6fd' opacity='0.56'/%3E%3Ccircle cx='435' cy='44' r='1.0' fill='%23fde7e9' opacity='0.4'/%3E%3Ccircle cx='325' cy='352' r='1.0' fill='%23bae6fd' opacity='0.56'/%3E%3Ccircle cx='471' cy='74' r='1.3' fill='%23e0e7ff' opacity='0.41'/%3E%3Ccircle cx='489' cy='70' r='0.5' fill='%23e0e7ff' opacity='0.79'/%3E%3Ccircle cx='460' cy='295' r='1.0' fill='%23e0e7ff' opacity='0.58'/%3E%3Ccircle cx='27' cy='476' r='0.6' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='509' cy='64' r='0.6' fill='%23fff' opacity='0.81'/%3E%3Ccircle cx='257' cy='411' r='0.7' fill='%23bae6fd' opacity='0.9'/%3E%3Ccircle cx='86' cy='174' r='0.7' fill='%23e0e7ff' opacity='0.59'/%3E%3Ccircle cx='144' cy='444' r='1.3' fill='%23bae6fd' opacity='0.68'/%3E%3Ccircle cx='371' cy='393' r='0.6' fill='%23fff' opacity='0.44'/%3E%3Ccircle cx='158' cy='241' r='1.0' fill='%23bae6fd' opacity='0.49'/%3E%3Ccircle cx='190' cy='273' r='0.6' fill='%23bae6fd' opacity='0.35'/%3E%3Ccircle cx='382' cy='330' r='0.6' fill='%23fde7e9' opacity='0.76'/%3E%3Ccircle cx='59' cy='471' r='1.3' fill='%23fde7e9' opacity='0.82'/%3E%3Ccircle cx='405' cy='411' r='0.7' fill='%23bae6fd' opacity='0.59'/%3E%3Ccircle cx='414' cy='67' r='0.6' fill='%23fff' opacity='0.39'/%3E%3Ccircle cx='455' cy='170' r='0.5' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='108' cy='4' r='0.8' fill='%23fff' opacity='0.44'/%3E%3Ccircle cx='376' cy='30' r='0.5' fill='%23fde7e9' opacity='0.87'/%3E%3Ccircle cx='389' cy='156' r='1.0' fill='%23e0e7ff' opacity='0.5'/%3E%3Ccircle cx='376' cy='489' r='0.5' fill='%23bae6fd' opacity='0.42'/%3E%3Ccircle cx='481' cy='495' r='0.7' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='108' cy='354' r='1.0' fill='%23fff' opacity='0.51'/%3E%3Ccircle cx='27' cy='214' r='0.8' fill='%23fde7e9' opacity='0.57'/%3E%3Ccircle cx='31' cy='309' r='1.0' fill='%23e0e7ff' opacity='0.87'/%3E%3Ccircle cx='379' cy='175' r='0.6' fill='%23fde7e9' opacity='0.81'/%3E%3Ccircle cx='341' cy='232' r='0.8' fill='%23fff' opacity='0.84'/%3E%3Ccircle cx='249' cy='414' r='1.0' fill='%23fff' opacity='0.83'/%3E%3Ccircle cx='508' cy='368' r='1.0' fill='%23fff' opacity='0.37'/%3E%3Ccircle cx='290' cy='487' r='0.6' fill='%23fde7e9' opacity='0.47'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='830' height='830'%3E%3Ccircle cx='172' cy='432' r='1.0' fill='%23e0e7ff' opacity='0.6'/%3E%3Ccircle cx='494' cy='225' r='1.3' fill='%23fde7e9' opacity='0.63'/%3E%3Ccircle cx='191' cy='521' r='0.8' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='18' cy='383' r='0.8' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='816' cy='773' r='0.6' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='451' cy='760' r='1.3' fill='%23fde7e9' opacity='0.88'/%3E%3Ccircle cx='456' cy='38' r='0.6' fill='%23fff' opacity='0.67'/%3E%3Ccircle cx='668' cy='381' r='0.5' fill='%23fff' opacity='0.44'/%3E%3Ccircle cx='131' cy='24' r='0.7' fill='%23e0e7ff' opacity='0.45'/%3E%3Ccircle cx='414' cy='500' r='0.6' fill='%23fff' opacity='0.46'/%3E%3Ccircle cx='485' cy='244' r='0.5' fill='%23fff' opacity='0.82'/%3E%3Ccircle cx='693' cy='826' r='1.0' fill='%23fde7e9' opacity='0.8'/%3E%3Ccircle cx='751' cy='76' r='0.5' fill='%23fde7e9' opacity='0.69'/%3E%3Ccircle cx='401' cy='209' r='0.6' fill='%23fde7e9' opacity='0.9'/%3E%3Ccircle cx='423' cy='302' r='0.6' fill='%23fde7e9' opacity='0.92'/%3E%3Ccircle cx='399' cy='329' r='0.7' fill='%23fff' opacity='0.58'/%3E%3Ccircle cx='99' cy='166' r='1.0' fill='%23bae6fd' opacity='0.78'/%3E%3Ccircle cx='6' cy='507' r='0.5' fill='%23fde7e9' opacity='0.68'/%3E%3Ccircle cx='231' cy='589' r='0.8' fill='%23fde7e9' opacity='0.54'/%3E%3Ccircle cx='119' cy='189' r='1.0' fill='%23e0e7ff' opacity='0.45'/%3E%3Ccircle cx='344' cy='358' r='1.3' fill='%23e0e7ff' opacity='0.71'/%3E%3Ccircle cx='255' cy='109' r='0.6' fill='%23fff' opacity='0.39'/%3E%3Ccircle cx='799' cy='443' r='0.6' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='696' cy='536' r='1.0' fill='%23bae6fd' opacity='0.92'/%3E%3Ccircle cx='171' cy='763' r='0.8' fill='%23e0e7ff' opacity='0.36'/%3E%3Ccircle cx='506' cy='522' r='0.7' fill='%23fff' opacity='0.75'/%3E%3Ccircle cx='170' cy='579' r='0.5' fill='%23bae6fd' opacity='0.61'/%3E%3Ccircle cx='796' cy='763' r='0.7' fill='%23e0e7ff' opacity='0.38'/%3E%3Ccircle cx='57' cy='268' r='1.0' fill='%23bae6fd' opacity='0.52'/%3E%3Ccircle cx='258' cy='178' r='0.7' fill='%23e0e7ff' opacity='0.39'/%3E%3Ccircle cx='664' cy='153' r='0.6' fill='%23bae6fd' opacity='0.8'/%3E%3Ccircle cx='54' cy='262' r='0.6' fill='%23fde7e9' opacity='0.93'/%3E%3Ccircle cx='750' cy='494' r='0.5' fill='%23e0e7ff' opacity='0.92'/%3E%3Ccircle cx='818' cy='161' r='0.6' fill='%23bae6fd' opacity='0.71'/%3E%3Ccircle cx='500' cy='599' r='1.3' fill='%23fff' opacity='0.64'/%3E%3Ccircle cx='551' cy='606' r='0.6' fill='%23fff' opacity='0.43'/%3E%3Ccircle cx='395' cy='705' r='0.6' fill='%23fff' opacity='0.92'/%3E%3Ccircle cx='274' cy='611' r='0.6' fill='%23fde7e9' opacity='0.74'/%3E%3Ccircle cx='435' cy='267' r='1.0' fill='%23fff' opacity='0.59'/%3E%3Ccircle cx='140' cy='149' r='0.5' fill='%23fff' opacity='0.59'/%3E%3Ccircle cx='29' cy='661' r='0.7' fill='%23fff' opacity='0.82'/%3E%3Ccircle cx='125' cy='675' r='0.6' fill='%23fde7e9' opacity='0.43'/%3E%3Ccircle cx='336' cy='409' r='0.7' fill='%23fde7e9' opacity='0.88'/%3E%3Ccircle cx='174' cy='189' r='0.6' fill='%23fff' opacity='0.86'/%3E%3Ccircle cx='731' cy='766' r='0.8' fill='%23fde7e9' opacity='0.8'/%3E%3Ccircle cx='731' cy='520' r='1.3' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='813' cy='12' r='0.7' fill='%23fff' opacity='0.63'/%3E%3Ccircle cx='411' cy='786' r='0.8' fill='%23fff' opacity='0.46'/%3E%3Ccircle cx='262' cy='717' r='0.8' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='254' cy='402' r='0.6' fill='%23e0e7ff' opacity='0.54'/%3E%3Ccircle cx='519' cy='826' r='0.8' fill='%23fde7e9' opacity='0.64'/%3E%3Ccircle cx='104' cy='562' r='0.8' fill='%23fde7e9' opacity='0.39'/%3E%3Ccircle cx='756' cy='335' r='0.8' fill='%23fde7e9' opacity='0.54'/%3E%3Ccircle cx='542' cy='780' r='0.8' fill='%23fde7e9' opacity='0.46'/%3E%3Ccircle cx='337' cy='210' r='0.6' fill='%23bae6fd' opacity='0.39'/%3E%3Ccircle cx='114' cy='81' r='1.0' fill='%23bae6fd' opacity='0.39'/%3E%3Ccircle cx='521' cy='640' r='0.5' fill='%23bae6fd' opacity='0.76'/%3E%3Ccircle cx='486' cy='533' r='0.8' fill='%23bae6fd' opacity='0.58'/%3E%3C/svg%3E");
+  background-size: 520px 520px, 830px 830px;
+  opacity: 0.8;
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0.15) 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0.15) 100%);
+  animation: twinkle 7s ease-in-out infinite;
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after { animation: none; }
+}
+
+/* Daylight: no stars, a soft wash of the brand colour. */
+[data-theme="light"] body::before {
+  background:
+    radial-gradient(1200px 600px at 70% -10%, var(--glow), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgba(56, 189, 248, 0.08), transparent 60%),
+    var(--background);
+}
+[data-theme="light"] body::after { display: none; }
+
 @layer components {
   .card {
-    @apply rounded-2xl border border-border bg-surface/80 backdrop-blur;
+    @apply rounded-2xl border border-border bg-surface/60 backdrop-blur-md;
   }
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-border disabled:opacity-50;
