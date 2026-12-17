@@ -16,7 +16,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       onClick={toggle}
       aria-label="Switch between light and dark mode"
       title="Light / dark mode"
-      className={`flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground ${className}`}
+      className={`flex w-11 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground ${className || "h-11"}`}
     >
       <Sun size={18} className="only-dark" />
       <Moon size={18} className="only-light" />
