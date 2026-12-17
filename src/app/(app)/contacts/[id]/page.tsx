@@ -42,7 +42,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
               {deals.map((d) => (
                 <li key={d.id} className="flex justify-between py-2">
                   <Link href={`/deals/${d.id}`} className="text-rose-300 hover:underline">{d.title}</Link>
-                  <span className="text-muted">{stageLabel(s, d.stage)} · {money(d.value, s.currency)}</span>
+                  <span className="text-muted">{stageLabel(s, d.stage)} · {money(d.value, d.currency)}</span>
                 </li>
               ))}
               {deals.length === 0 && <li className="text-muted">No deals yet.</li>}

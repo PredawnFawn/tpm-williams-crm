@@ -10,6 +10,7 @@ import { audit, syncOrganizationUsers } from "@/lib/org";
 import { withDefaults } from "@/lib/settings";
 import { postToTeams } from "@/lib/microsoft";
 import type { OrgSettings } from "@/db/schema";
+import { isCurrency } from "@/lib/format";
 
 const msg = (kind: "ok" | "error", text: string) => redirect(`/admin?${kind}=${encodeURIComponent(text)}`);
 
@@ -92,12 +93,8 @@ export async function saveGeneral(f: FormData) {
   const admin = await requireAdmin();
   const s = withDefaults(admin.org.settings);
   const name = String(f.get("name") || "").trim() || admin.org.name;
-  const currency = String(f.get("currency") || s.currency).toUpperCase().slice(0, 3);
-  try {
-    new Intl.NumberFormat("en", { style: "currency", currency });
-  } catch {
-    msg("error", "Use a 3-letter currency code such as USD, AED or GBP.");
-  }
+  const c = f.get("currency");
+  const currency = isCurrency(c) ? c : s.currency;
   await db.update(schema.organizations).set({ name }).where(eq(schema.organizations.id, admin.orgId));
   await saveSettings(admin.orgId, {
     currency,

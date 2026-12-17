@@ -1,4 +1,22 @@
-export function money(v: number | string | null | undefined, currency = "USD", compact = false) {
+/** The two currencies TPM Williams prices in. Both are pegged to the US dollar, so the rate between them is fixed. */
+export const CURRENCIES = [
+  { code: "AED", label: "UAE dirham (AED)", perUsd: 3.6725 },
+  { code: "SAR", label: "Saudi riyal (SAR)", perUsd: 3.75 },
+] as const;
+export type Currency = (typeof CURRENCIES)[number]["code"];
+export const SAR_TO_AED = 3.6725 / 3.75;
+
+export function isCurrency(c: unknown): c is Currency {
+  return c === "AED" || c === "SAR";
+}
+
+/** Convert between dirhams and riyals at the fixed peg. */
+export function convert(v: number, from: string, to: string) {
+  if (from === to) return v;
+  return from === "SAR" ? v * SAR_TO_AED : v / SAR_TO_AED;
+}
+
+export function money(v: number | string | null | undefined, currency = "AED", compact = false) {
   if (v === null || v === undefined || v === "") return "—";
   const n = typeof v === "string" ? Number(v) : v;
   return new Intl.NumberFormat("en-US", {

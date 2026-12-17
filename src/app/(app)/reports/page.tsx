@@ -2,7 +2,7 @@ import Link from "next/link";
 import { eq, gte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
-import { dataHealth, settingsOf } from "@/lib/queries";
+import { dataHealth, dealValueIn, settingsOf } from "@/lib/queries";
 import { visible } from "@/lib/scope";
 import { money } from "@/lib/format";
 import { PageHeader, Stat } from "@/components/ui";
@@ -23,11 +23,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   const [health, closed, reasons, partner, response] = await Promise.all([
     dataHealth(user),
-    db.select({ stage: d.stage, n: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${d.value}),0)::float` }).from(d)
+    db.select({ stage: d.stage, n: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${dealValueIn(s.currency)}),0)::float` }).from(d)
       .where(visible(user, d.orgId, d.ownerId, since, sql`${d.stage} in (${wonKey}, ${lostKey})`)).groupBy(d.stage),
     db.select({ reason: sql<string>`coalesce(nullif(${d.lostReason}, ''), 'No reason recorded')`, n: sql<number>`count(*)::int` }).from(d)
       .where(visible(user, d.orgId, d.ownerId, since, eq(d.stage, lostKey))).groupBy(sql`1`).orderBy(sql`2 desc`).limit(8),
-    db.select({ partner: d.viaPartner, won: sql<number>`count(*) filter (where ${d.stage} = ${wonKey})::int`, lost: sql<number>`count(*) filter (where ${d.stage} = ${lostKey})::int`, value: sql<number>`coalesce(sum(${d.value}) filter (where ${d.stage} = ${wonKey}),0)::float` }).from(d)
+    db.select({ partner: d.viaPartner, won: sql<number>`count(*) filter (where ${d.stage} = ${wonKey})::int`, lost: sql<number>`count(*) filter (where ${d.stage} = ${lostKey})::int`, value: sql<number>`coalesce(sum(${dealValueIn(s.currency)}) filter (where ${d.stage} = ${wonKey}),0)::float` }).from(d)
       .where(visible(user, d.orgId, d.ownerId, since)).groupBy(d.viaPartner),
     db.select({ hours: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${d.firstResponseAt} - ${d.createdAt})) / 3600.0)::float`, answered: sql<number>`count(${d.firstResponseAt})::int`, total: sql<number>`count(*)::int` }).from(d)
       .where(visible(user, d.orgId, d.ownerId, gte(d.createdAt, sql`now() - make_interval(days => ${days})`))),

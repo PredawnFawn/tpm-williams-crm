@@ -4,7 +4,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { settingsOf } from "@/lib/queries";
 import { visible } from "@/lib/scope";
-import { daysSince, money, shortDate } from "@/lib/format";
+import { CURRENCIES, daysSince, money, shortDate } from "@/lib/format";
 import { PageHeader, Tabs, Empty, Tag } from "@/components/ui";
 import { AiActions } from "@/components/ai";
 import { Field } from "@/components/forms";
@@ -53,7 +53,7 @@ export default async function RenewalsPage({ searchParams }: { searchParams: Pro
                   <tr key={r.id}>
                     <td className="td font-medium">{r.dealId ? <Link href={`/deals/${r.dealId}`} className="text-rose-300 hover:underline">{r.name}</Link> : r.name}</td>
                     <td className="td">{companyName ?? "—"}</td>
-                    <td className="td">{money(r.value, s.currency)}</td>
+                    <td className="td">{money(r.value, r.currency)}</td>
                     <td className="td">{shortDate(r.endDate)} {r.status !== "ended" && left >= 0 && left <= 60 && <Tag tone="warn">{left} days</Tag>}</td>
                     <td className="td capitalize">{r.status}</td>
                     <td className="td">
@@ -74,7 +74,7 @@ export default async function RenewalsPage({ searchParams }: { searchParams: Pro
         <form action={createSubscription} className="mt-4 grid gap-4 sm:grid-cols-5">
           <div className="sm:col-span-2"><Field label="Name"><input name="name" required className="input" /></Field></div>
           <Field label="Client"><select name="companyId" className="input"><option value="">—</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-          <Field label={`Value (${s.currency})`}><input name="value" type="number" min="0" className="input" /></Field>
+          <Field label="Value"><div className="flex gap-2"><input name="value" type="number" min="0" className="input" /><select name="currency" defaultValue={s.currency} aria-label="Currency" className="input w-24 shrink-0">{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select></div></Field>
           <Field label="Starts"><input name="startDate" type="date" required className="input" /></Field>
           <Field label="Ends"><input name="endDate" type="date" required className="input" /></Field>
           <div className="self-end"><SubmitButton>Add</SubmitButton></div>

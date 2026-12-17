@@ -8,6 +8,8 @@ An AI-native CRM for TPM Williams, built on Microsoft 365 and Claude.
 - **Admin panel**: connect the whole Microsoft 365 organization once, sync every account, set roles, switch integrations on or off, edit deal stages, audit log.
 - **Claude connection (MCP)**: `/api/mcp` lets Claude (desktop, web or Teams) read and update the CRM as the person who owns the token.
 
+Amounts are in UAE dirhams (AED) or Saudi riyals (SAR). Each deal carries its own currency, and totals are shown in the reporting currency chosen in Admin, converted at the fixed dollar peg (1 SAR = 0.9793 AED). The app has a light and a dark theme; the switch is in the side rail.
+
 Stack: Next.js 16 (App Router), React 19, Tailwind 4, Drizzle ORM, Postgres, `@anthropic-ai/sdk`.
 
 ## Run it locally

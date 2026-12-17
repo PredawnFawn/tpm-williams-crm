@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { moveDealStage } from "@/app/(app)/actions";
-import { money, shortDate } from "@/lib/format";
+import { convert, money, shortDate } from "@/lib/format";
 
 export type BoardDeal = {
   id: string;
@@ -11,6 +11,7 @@ export type BoardDeal = {
   stage: string;
   priority: string;
   value: number | null;
+  currency: string;
   leadQuality: string | null;
   companyName: string | null;
   nextStep: string | null;
@@ -29,7 +30,7 @@ export function Board({ stages, deals, currency }: { stages: { key: string; labe
     <div className="flex gap-4 overflow-x-auto pb-6">
       {stages.map((st, i) => {
         const col = items.filter((d) => d.stage === st.key);
-        const total = col.reduce((a, d) => a + (d.value ?? 0), 0);
+        const total = col.reduce((a, d) => a + convert(d.value ?? 0, d.currency, currency), 0);
         return (
           <div
             key={st.key}
@@ -66,7 +67,7 @@ export function Board({ stages, deals, currency }: { stages: { key: string; labe
                   {d.companyName && <p className="mt-1 text-sm text-muted">{d.companyName}</p>}
                   <div className="mt-3 flex items-center justify-between">
                     <span className={`badge ${d.priority === "P1" ? "bg-rose-500/15 text-rose-300" : d.priority === "P2" ? "bg-amber-500/15 text-amber-300" : "bg-teal-500/15 text-teal-300"}`}>{d.priority}</span>
-                    <span className="text-sm">{money(d.value, currency, true)}</span>
+                    <span className="text-sm">{money(d.value, d.currency, true)}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {d.leadQuality === "weak" && <span className="badge bg-surface-2 text-muted">Weak lead</span>}

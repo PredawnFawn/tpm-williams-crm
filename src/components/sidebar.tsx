@@ -7,6 +7,7 @@ import {
   RefreshCw, FileText, TrendingUp, BarChart3, Bell, Shield, LogOut,
 } from "lucide-react";
 import { Logo } from "./logo";
+import { ThemeToggle } from "./theme-toggle";
 
 const groups = [
   [
@@ -39,7 +40,7 @@ function Item({ href, label, icon: Icon, badge, active }: { href: string; label:
       {badge ? (
         <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-400" aria-label={`${badge} unread`} />
       ) : null}
-      <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-black opacity-0 shadow-lg group-hover:opacity-100">
+      <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-lg bg-foreground px-3 py-1.5 text-sm font-medium text-background opacity-0 shadow-lg group-hover:opacity-100">
         {label}
       </span>
     </Link>
@@ -52,7 +53,7 @@ export function Sidebar({ isAdmin, unread, initials }: { isAdmin: boolean; unrea
   return (
     <nav className="fixed inset-y-3 left-3 z-40 flex w-[68px] flex-col items-center gap-1 rounded-2xl border border-border bg-surface/90 py-3 backdrop-blur">
       <Link href="/" className="mb-1" aria-label="TPM Williams CRM">
-        <Logo size={34} />
+        <Logo width={50} />
       </Link>
       <Link
         href="/assistant"
@@ -60,7 +61,7 @@ export function Sidebar({ isAdmin, unread, initials }: { isAdmin: boolean; unrea
         className="group relative mb-1 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-red-700 text-white"
       >
         <Sparkles size={20} />
-        <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-black opacity-0 shadow-lg group-hover:opacity-100">
+        <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-lg bg-foreground px-3 py-1.5 text-sm font-medium text-background opacity-0 shadow-lg group-hover:opacity-100">
           Assistant
         </span>
       </Link>
@@ -77,12 +78,13 @@ export function Sidebar({ isAdmin, unread, initials }: { isAdmin: boolean; unrea
       </div>
       <Item active={active("/notifications")} href="/notifications" label="Notifications" icon={Bell} badge={unread} />
       {isAdmin && <Item active={active("/admin")} href="/admin" label="Admin" icon={Shield} />}
+      <ThemeToggle />
       <form action="/api/auth/logout" method="post">
         <button aria-label="Sign out" title="Sign out" className="flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground">
           <LogOut size={18} />
         </button>
       </form>
-      <div className="mt-1 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-zinc-600 to-zinc-800 text-sm font-semibold" title="You">
+      <div className="mt-1 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-zinc-600 to-zinc-800 text-sm font-semibold text-white" title="You">
         {initials}
       </div>
     </nav>

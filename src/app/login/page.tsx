@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { passwordLogin } from "./actions";
 import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 async function ErrorNote({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -10,9 +11,8 @@ async function ErrorNote({ searchParams }: { searchParams: Promise<{ error?: str
 export default function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center px-6">
-      <div className="absolute left-8 top-8 flex items-center gap-3 text-lg font-semibold">
-        <Logo /> TPM Williams CRM
-      </div>
+      <div className="absolute left-8 top-8"><Logo width={150} /></div>
+      <div className="absolute right-8 top-8"><ThemeToggle /></div>
       <div className="orb mb-10" aria-hidden />
       <p className="mb-4 flex items-center gap-2 text-sm text-muted">
         <span className="h-2 w-2 rounded-full bg-emerald-400" /> AI-native CRM

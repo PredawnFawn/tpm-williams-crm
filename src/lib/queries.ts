@@ -4,6 +4,7 @@ import { db, schema } from "@/db";
 import type { CurrentUser } from "./session";
 import { visible } from "./scope";
 import { openStageKeys, withDefaults } from "./settings";
+import { SAR_TO_AED } from "./format";
 
 const { deals, contacts, companies, tasks } = schema;
 
@@ -90,16 +91,21 @@ export async function listDeals(u: CurrentUser, f: DealFilters = {}, opts: { ope
     .limit(500);
 }
 
+/** A deal's value expressed in the reporting currency (dirham and riyal are both pegged, so the rate is fixed). */
+export function dealValueIn(base: string) {
+  return sql`(${deals.value} * case when ${deals.currency} = ${base} then 1 when ${deals.currency} = 'SAR' then ${SAR_TO_AED}::numeric else ${1 / SAR_TO_AED}::numeric end)`;
+}
+
 export async function dealStats(u: CurrentUser) {
   const s = settingsOf(u);
   const rows = await db
-    .select({ stage: deals.stage, n: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${deals.value}),0)::float`, p1: sql<number>`count(*) filter (where ${deals.priority} = 'P1')::int` })
+    .select({ stage: deals.stage, n: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${dealValueIn(s.currency)}),0)::float`, p1: sql<number>`count(*) filter (where ${deals.priority} = 'P1')::int` })
     .from(deals)
     .where(visible(u, deals.orgId, deals.ownerId))
     .groupBy(deals.stage);
   const wonKey = s.stages.find((x) => x.kind === "won")?.key ?? "won";
   const [won] = await db
-    .select({ n: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${deals.value}),0)::float` })
+    .select({ n: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${dealValueIn(s.currency)}),0)::float` })
     .from(deals)
     .where(visible(u, deals.orgId, deals.ownerId, eq(deals.stage, wonKey), gte(deals.closedAt, sql`now() - interval '30 days'`)));
   const open = openStageKeys(s);
@@ -113,7 +119,7 @@ export async function dealStats(u: CurrentUser) {
   }
   // Use each deal's own probability where set.
   const [w] = await db
-    .select({ w: sql<number>`coalesce(sum(coalesce(${deals.value},0) * coalesce(${deals.probability}, 0) / 100.0),0)::float` })
+    .select({ w: sql<number>`coalesce(sum(coalesce(${dealValueIn(s.currency)},0) * coalesce(${deals.probability}, 0) / 100.0),0)::float` })
     .from(deals)
     .where(visible(u, deals.orgId, deals.ownerId, openCond(u)));
   weighted = w.w || weighted;
@@ -224,8 +230,8 @@ export async function forecastData(u: CurrentUser) {
   const months = await db
     .select({
       month: sql<string>`to_char(date_trunc('month', ${deals.closeDate}), 'YYYY-MM')`,
-      value: sql<number>`coalesce(sum(${deals.value}),0)::float`,
-      weighted: sql<number>`coalesce(sum(coalesce(${deals.value},0) * coalesce(${deals.probability},0) / 100.0),0)::float`,
+      value: sql<number>`coalesce(sum(${dealValueIn(s.currency)}),0)::float`,
+      weighted: sql<number>`coalesce(sum(coalesce(${dealValueIn(s.currency)},0) * coalesce(${deals.probability},0) / 100.0),0)::float`,
       n: sql<number>`count(*)::int`,
     })
     .from(deals)
@@ -235,8 +241,8 @@ export async function forecastData(u: CurrentUser) {
   const byStage = await db
     .select({
       stage: deals.stage,
-      value: sql<number>`coalesce(sum(${deals.value}),0)::float`,
-      weighted: sql<number>`coalesce(sum(coalesce(${deals.value},0) * coalesce(${deals.probability},0) / 100.0),0)::float`,
+      value: sql<number>`coalesce(sum(${dealValueIn(s.currency)}),0)::float`,
+      weighted: sql<number>`coalesce(sum(coalesce(${dealValueIn(s.currency)},0) * coalesce(${deals.probability},0) / 100.0),0)::float`,
       n: sql<number>`count(*)::int`,
     })
     .from(deals)

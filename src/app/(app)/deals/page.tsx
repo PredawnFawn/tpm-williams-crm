@@ -83,7 +83,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
                     </td>
                     <td className="td"><StageBadge label={stageLabel(s, d.stage)} index={Math.max(idx, 0)} /></td>
                     <td className="td"><PriorityBadge p={d.priority} /></td>
-                    <td className="td">{money(d.value, s.currency)}</td>
+                    <td className="td">{money(d.value, d.currency)}</td>
                     <td className="td">{d.probability !== null ? `${d.probability}%` : "—"}</td>
                     <td className="td">{d.closeDate ? shortDate(d.closeDate) : "—"}</td>
                     <td className="td text-muted">{ownerName ?? "—"}</td>

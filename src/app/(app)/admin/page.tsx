@@ -4,7 +4,7 @@ import { db, schema } from "@/db";
 import { requireAdmin } from "@/lib/session";
 import { withDefaults } from "@/lib/settings";
 import { microsoftConfigured } from "@/lib/microsoft";
-import { relTime } from "@/lib/format";
+import { CURRENCIES, relTime } from "@/lib/format";
 import { PageHeader, Stat } from "@/components/ui";
 import { Field } from "@/components/forms";
 import { SubmitButton } from "@/components/client-forms";
@@ -147,7 +147,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <h2 className="text-xl font-semibold">General and AI</h2>
         <form action={saveGeneral} className="mt-4 grid gap-4 sm:grid-cols-3">
           <Field label="Organization name"><input name="name" defaultValue={org.name} className="input" /></Field>
-          <Field label="Currency (3 letters)"><input name="currency" defaultValue={s.currency} maxLength={3} className="input" /></Field>
+          <Field label="Reporting currency for totals"><select name="currency" defaultValue={s.currency} className="input">{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></Field>
           <Field label="A deal is stale after (days)"><input name="staleDays" type="number" min="1" max="365" defaultValue={s.staleDays} className="input" /></Field>
           <Field label="Autopilot hour (0–23, server time)"><input name="autopilotHour" type="number" min="0" max="23" defaultValue={s.autopilotHour} className="input" /></Field>
           <Field label="Claude model"><input name="aiModel" defaultValue={s.aiModel} className="input" /></Field>

@@ -17,7 +17,7 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
 export type OrgSettings = {
-  currency: string;
+  currency: "AED" | "SAR";
   stages: { key: string; label: string; probability: number; kind: "open" | "won" | "lost" }[];
   autopilotHour: number;
   aiModel: string;
@@ -116,6 +116,7 @@ export const deals = pgTable("deals", {
   stage: text("stage").notNull(),
   priority: text("priority").$type<"P1" | "P2" | "P3">().notNull().default("P2"),
   value: numeric("value", { precision: 14, scale: 2 }),
+  currency: text("currency").$type<"AED" | "SAR">().notNull().default("AED"),
   probability: integer("probability"),
   closeDate: date("close_date"),
   source: text("source"),
@@ -170,6 +171,7 @@ export const subscriptions = pgTable("subscriptions", {
   ownerId: uuid("owner_id").references(() => users.id),
   name: text("name").notNull(),
   value: numeric("value", { precision: 14, scale: 2 }),
+  currency: text("currency").$type<"AED" | "SAR">().notNull().default("AED"),
   startDate: date("start_date").notNull(),
   endDate: date("end_date").notNull(),
   status: text("status").$type<"active" | "renewing" | "ended">().notNull().default("active"),

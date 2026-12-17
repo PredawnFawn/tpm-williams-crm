@@ -54,12 +54,12 @@ async function main() {
   const deals = await db.insert(schema.deals).values([
     d({ title: "Harbour Gate Tower B · cost management", stage: "negotiation", companyId: hg.id, contactId: layla.id, value: "420000", probability: 75, priority: "P1", closeDate: inDays(18), source: "Referral", region: "Dubai", leadQuality: "strong", nextStep: "Send revised fee letter with the staged payment option.", nextStepDate: inDays(2), lastActivityAt: ago(3), firstResponseAt: ago(60), createdAt: ago(62) }),
     d({ title: "Northline depot extension · QS services", stage: "submitted", companyId: nr.id, contactId: omar.id, value: "265000", probability: 50, closeDate: inDays(45), source: "Tender portal", region: "Abu Dhabi", inProcurement: true, leadQuality: "medium", nextStep: "Ask Omar whether the technical evaluation is finished.", lastActivityAt: ago(41), firstResponseAt: ago(88), createdAt: ago(90) }),
-    d({ title: "Cedar resort refurbishment · project management", stage: "fee_proposal", companyId: ch.id, contactId: sofia.id, value: "180000", probability: 35, closeDate: inDays(70), source: "Website", region: "Riyadh", leadQuality: "medium", nextStep: "Issue fee proposal after the site visit.", nextStepDate: inDays(5), lastActivityAt: ago(9), firstResponseAt: ago(20), createdAt: ago(21) }),
+    d({ title: "Cedar resort refurbishment · project management", stage: "fee_proposal", companyId: ch.id, contactId: sofia.id, value: "180000", probability: 35, closeDate: inDays(70), source: "Website", region: "Riyadh", currency: "SAR", leadQuality: "medium", nextStep: "Issue fee proposal after the site visit.", nextStepDate: inDays(5), lastActivityAt: ago(9), firstResponseAt: ago(20), createdAt: ago(21) }),
     d({ title: "Atlas Build · claims support", stage: "qualified", companyId: ab.id, contactId: daniel.id, value: null, probability: 20, priority: "P3", source: "Partner", viaPartner: true, partnerName: "Kestrel Legal", region: "Doha", leadQuality: "weak", nextStep: "Check with Daniel whether the dispute is going ahead.", lastActivityAt: ago(58), createdAt: ago(75) }),
     d({ title: "Meridian clinic fit-out · cost plan", stage: "enquiry", companyId: mh.id, contactId: priya.id, value: null, probability: 5, priority: "P3", source: "Website", region: "Dubai", lastActivityAt: ago(2), createdAt: ago(2) }),
     d({ title: "Harbour Gate masterplan · feasibility study", stage: "qualified", companyId: hg.id, contactId: null, value: "95000", probability: 20, closeDate: null, source: "Referral", region: "Dubai", lastActivityAt: ago(33), firstResponseAt: ago(39), createdAt: ago(40) }),
     d({ title: "Northline station upgrade · cost consultancy", stage: "won", companyId: nr.id, contactId: omar.id, value: "310000", probability: 100, source: "Tender portal", region: "Abu Dhabi", closedAt: ago(12), lastActivityAt: ago(12), firstResponseAt: ago(118), createdAt: ago(120) }),
-    d({ title: "Cedar city hotel · due diligence", stage: "won", companyId: ch.id, contactId: sofia.id, value: "48000", probability: 100, source: "Referral", region: "Riyadh", closedAt: ago(75), lastActivityAt: ago(75), firstResponseAt: ago(99), createdAt: ago(100) }),
+    d({ title: "Cedar city hotel · due diligence", stage: "won", companyId: ch.id, contactId: sofia.id, value: "48000", probability: 100, source: "Referral", region: "Riyadh", currency: "SAR", closedAt: ago(75), lastActivityAt: ago(75), firstResponseAt: ago(99), createdAt: ago(100) }),
     d({ title: "Atlas Build · tender estimating", stage: "lost", companyId: ab.id, contactId: daniel.id, value: "70000", probability: 0, source: "Partner", viaPartner: true, partnerName: "Kestrel Legal", region: "Doha", lostReason: "Price", closedAt: ago(30), lastActivityAt: ago(30), firstResponseAt: ago(82), createdAt: ago(85) }),
     d({ title: "Riverside mall · value engineering", stage: "lost", companyId: null, contactId: null, value: "120000", probability: 0, source: "Website", region: "Dubai", lostReason: "Went with incumbent", closedAt: ago(50), lastActivityAt: ago(50), createdAt: ago(95) }),
   ]).returning();
@@ -85,7 +85,7 @@ async function main() {
 
   await db.insert(schema.subscriptions).values([
     { ...base, dealId: deals[6].id, companyId: nr.id, name: "Northline framework · cost consultancy", value: "310000", startDate: inDays(-320), endDate: inDays(45) },
-    { ...base, dealId: deals[7].id, companyId: ch.id, name: "Cedar retained advisory", value: "48000", startDate: inDays(-75), endDate: inDays(290) },
+    { ...base, dealId: deals[7].id, companyId: ch.id, name: "Cedar retained advisory", value: "48000", currency: "SAR" as const, startDate: inDays(-75), endDate: inDays(290) },
   ]);
 
   await db.insert(schema.templates).values([

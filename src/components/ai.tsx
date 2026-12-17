@@ -178,7 +178,7 @@ export function AiBar({ variant = "bar" }: { variant?: "bar" | "hero" }) {
           aria-label="Ask or tell your AI"
           className="min-w-0 flex-1 bg-transparent px-2 py-3 text-base outline-none placeholder:text-muted"
         />
-        <button aria-label="Send" disabled={busy || !text.trim()} className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-black disabled:opacity-40">
+        <button aria-label="Send" disabled={busy || !text.trim()} className="flex h-11 w-11 items-center justify-center rounded-xl bg-foreground text-background disabled:opacity-40">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <ArrowRight size={18} />}
         </button>
       </div>

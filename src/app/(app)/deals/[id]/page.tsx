@@ -45,7 +45,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
           <span className="flex flex-wrap items-center gap-3">
             <StageBadge label={stageLabel(s, deal.stage)} index={Math.max(idx, 0)} />
             <PriorityBadge p={deal.priority} />
-            <span>{money(deal.value, s.currency)}</span>
+            <span>{money(deal.value, deal.currency)}</span>
             {company && <Link href={`/companies/${company.id}`} className="text-rose-300 hover:underline">{company.name}</Link>}
             {contact && <Link href={`/contacts/${contact.id}`} className="text-rose-300 hover:underline">{fullName(contact)}</Link>}
             {s.stages[idx]?.kind === "open" && quiet >= s.staleDays && <Tag tone="warn">Stale · {quiet} days</Tag>}

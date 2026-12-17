@@ -8,6 +8,13 @@
       "when": 1797521676829,
       "tag": "0000_thankful_cargill",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797522460609,
+      "tag": "0001_square_infant_terrible",
+      "breakpoints": true
     }
   ]
 }

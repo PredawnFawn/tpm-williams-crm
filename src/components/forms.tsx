@@ -1,5 +1,6 @@
 import type { Company, Contact, Deal } from "@/db/schema";
 import type { OrgSettings } from "@/db/schema";
+import { CURRENCIES } from "@/lib/format";
 
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -26,7 +27,7 @@ export function DealFields({
           <option value="P1">P1 — likely this quarter</option><option value="P2">P2</option><option value="P3">P3</option>
         </select>
       </Field>
-      <Field label={`Value (${settings.currency})`}><input name="value" type="number" step="1" min="0" defaultValue={deal?.value ?? ""} className="input" /></Field>
+      <Field label="Value"><div className="flex gap-2"><input name="value" type="number" step="1" min="0" defaultValue={deal?.value ?? ""} className="input" /><select name="currency" defaultValue={deal?.currency ?? settings.currency} aria-label="Currency" className="input w-24 shrink-0">{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select></div></Field>
       <Field label="Probability %"><input name="probability" type="number" min="0" max="100" defaultValue={deal?.probability ?? ""} placeholder="From stage" className="input" /></Field>
       <Field label="Expected close"><input name="closeDate" type="date" defaultValue={deal?.closeDate ?? ""} className="input" /></Field>
       <Field label="Source"><input name="source" defaultValue={deal?.source ?? ""} placeholder="Referral, tender portal, website…" className="input" /></Field>

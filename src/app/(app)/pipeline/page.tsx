@@ -42,6 +42,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
       stage: r.deal.stage,
       priority: r.deal.priority,
       value: r.deal.value ? Number(r.deal.value) : null,
+      currency: r.deal.currency,
       leadQuality: r.deal.leadQuality,
       companyName: r.companyName,
       nextStep: r.deal.nextStep,

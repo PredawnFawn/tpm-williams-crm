@@ -7,6 +7,7 @@ import type { CurrentUser } from "./session";
 import { visible } from "./scope";
 import { withDefaults, stageLabel, stageProbability, openStageKeys } from "./settings";
 import { fullName } from "./format";
+import { dealValueIn } from "./queries";
 
 type Ctx = { user: CurrentUser; runId: string; changes: ChangeSummary[] };
 export type ChangeSummary = { id: string; summary: string };
@@ -36,7 +37,7 @@ function pick<T extends Record<string, unknown>>(obj: T, keys: string[]) {
 }
 
 const DEAL_FIELDS = [
-  "title", "stage", "priority", "value", "probability", "closeDate", "source", "leadQuality", "region",
+  "title", "stage", "priority", "value", "currency", "probability", "closeDate", "source", "leadQuality", "region",
   "viaPartner", "partnerName", "inProcurement", "nextStep", "nextStepDate", "lostReason", "companyId", "contactId",
 ];
 const CONTACT_FIELDS = ["firstName", "lastName", "jobTitle", "email", "phone", "country", "companyId", "nextStep", "nextStepDate"];
@@ -50,7 +51,7 @@ const dateStr = { type: "string", description: "YYYY-MM-DD" } as const;
 export function crmTools(stageKeys: string[]): Anthropic.Tool[] {
   const dealProps = {
     title: str, stage: { type: "string", enum: stageKeys }, priority: { type: "string", enum: ["P1", "P2", "P3"] },
-    value: num, probability: { type: "integer", minimum: 0, maximum: 100 }, closeDate: dateStr, source: str,
+    value: num, currency: { type: "string", enum: ["AED", "SAR"], description: "Currency of the value: UAE dirham or Saudi riyal" }, probability: { type: "integer", minimum: 0, maximum: 100 }, closeDate: dateStr, source: str,
     leadQuality: { type: "string", enum: ["strong", "medium", "weak", "junk"] }, region: str, viaPartner: bool,
     partnerName: str, inProcurement: bool, nextStep: str, nextStepDate: dateStr, lostReason: str, companyId: str, contactId: str,
   };
@@ -111,7 +112,7 @@ async function run(ctx: Ctx, name: string, input: Record<string, unknown>): Prom
       const kind = (input.kind as string) || "all";
       const out: Record<string, unknown> = {};
       if (kind === "all" || kind === "deals")
-        out.deals = await db.select({ id: deals.id, title: deals.title, stage: deals.stage, value: deals.value }).from(deals)
+        out.deals = await db.select({ id: deals.id, title: deals.title, stage: deals.stage, value: deals.value, currency: deals.currency }).from(deals)
           .where(visible(u, deals.orgId, deals.ownerId, ilike(deals.title, q))).limit(10);
       if (kind === "all" || kind === "contacts")
         out.contacts = await db.select({ id: contacts.id, firstName: contacts.firstName, lastName: contacts.lastName, email: contacts.email, companyId: contacts.companyId }).from(contacts)
@@ -138,7 +139,7 @@ async function run(ctx: Ctx, name: string, input: Record<string, unknown>): Prom
         lost_recent: and(eq(deals.stage, s.stages.find((x) => x.kind === "lost")?.key ?? "lost"), sql`${deals.closedAt} > now() - interval '90 days'`),
       }[input.filter as string];
       return db.select({
-        id: deals.id, title: deals.title, stage: deals.stage, priority: deals.priority, value: deals.value, probability: deals.probability,
+        id: deals.id, title: deals.title, stage: deals.stage, priority: deals.priority, value: deals.value, currency: deals.currency, probability: deals.probability,
         closeDate: deals.closeDate, nextStep: deals.nextStep, lastActivityAt: deals.lastActivityAt, companyId: deals.companyId, contactId: deals.contactId,
         lostReason: deals.lostReason, viaPartner: deals.viaPartner,
       }).from(deals).where(visible(u, deals.orgId, deals.ownerId, cond)).orderBy(deals.lastActivityAt).limit(limit);
@@ -263,7 +264,7 @@ export async function runCrmTool(user: CurrentUser, name: string, input: Record<
 
 export async function pipelineSummary(u: CurrentUser) {
   const s = withDefaults(u.org.settings);
-  const rows = await db.select({ stage: deals.stage, n: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${deals.value}),0)::float` })
+  const rows = await db.select({ stage: deals.stage, n: sql<number>`count(*)::int`, value: sql<number>`coalesce(sum(${dealValueIn(s.currency)}),0)::float` })
     .from(deals).where(visible(u, deals.orgId, deals.ownerId)).groupBy(deals.stage);
   return s.stages.map((st) => {
     const r = rows.find((x) => x.stage === st.key);
@@ -274,7 +275,7 @@ export async function pipelineSummary(u: CurrentUser) {
 function systemPrompt(u: CurrentUser) {
   const s = withDefaults(u.org.settings);
   return `You are the AI assistant inside the TPM Williams CRM. You work for ${u.name} (${u.role}).
-Today is ${new Date().toISOString().slice(0, 10)}. Currency: ${s.currency}.
+Today is ${new Date().toISOString().slice(0, 10)}. Deal values are in UAE dirhams (AED) or Saudi riyals (SAR); each deal has its own currency, and totals are reported in ${s.currency} at the fixed peg. Never use any other currency.
 Pipeline stages (key = label, win probability): ${s.stages.map((x) => `${x.key} = ${x.label} (${x.probability}%)`).join("; ")}.
 
 How you work:

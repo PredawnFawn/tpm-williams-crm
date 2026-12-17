@@ -15,9 +15,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
   const ws = wb.addWorksheet(kind);
 
   if (kind === "deals") {
-    ws.columns = ["Deal", "Company", "Contact", "Stage", "Priority", `Value (${s.currency})`, "Probability %", "Close date", "Owner", "Next step", "Last activity"].map((h) => ({ header: h, width: 22 }));
+    ws.columns = ["Deal", "Company", "Contact", "Stage", "Priority", "Value", "Currency", "Probability %", "Close date", "Owner", "Next step", "Last activity"].map((h) => ({ header: h, width: 22 }));
     for (const r of await listDeals(user, f)) {
-      ws.addRow([r.deal.title, r.companyName, r.contactFirst ? fullName({ firstName: r.contactFirst, lastName: r.contactLast }) : "", stageLabel(s, r.deal.stage), r.deal.priority, r.deal.value ? Number(r.deal.value) : null, r.deal.probability, r.deal.closeDate, r.ownerName, r.deal.nextStep, r.deal.lastActivityAt]);
+      ws.addRow([r.deal.title, r.companyName, r.contactFirst ? fullName({ firstName: r.contactFirst, lastName: r.contactLast }) : "", stageLabel(s, r.deal.stage), r.deal.priority, r.deal.value ? Number(r.deal.value) : null, r.deal.currency, r.deal.probability, r.deal.closeDate, r.ownerName, r.deal.nextStep, r.deal.lastActivityAt]);
     }
   } else if (kind === "contacts") {
     ws.columns = ["First name", "Last name", "Job title", "Company", "Email", "Phone", "Country", "Open deals", "Last contact"].map((h) => ({ header: h, width: 22 }));

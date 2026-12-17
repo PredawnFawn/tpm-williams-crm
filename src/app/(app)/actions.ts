@@ -8,12 +8,18 @@ import { requireUser } from "@/lib/session";
 import { visible } from "@/lib/scope";
 import { withDefaults, stageLabel, stageProbability } from "@/lib/settings";
 import { graph } from "@/lib/microsoft";
+import { isCurrency, type Currency } from "@/lib/format";
 
 const { deals, contacts, companies, tasks } = schema;
 
 const s = (f: FormData, k: string) => {
   const v = f.get(k);
   return v === null || String(v).trim() === "" ? null : String(v).trim();
+};
+
+const cur = (f: FormData, fallback: Currency): Currency => {
+  const v = f.get("currency");
+  return isCurrency(v) ? v : fallback;
 };
 
 export async function createDeal(f: FormData) {
@@ -27,6 +33,7 @@ export async function createDeal(f: FormData) {
     stage,
     priority: (s(f, "priority") as "P2") ?? "P2",
     value: s(f, "value"),
+    currency: cur(f, st.currency),
     probability: stageProbability(st, stage),
     closeDate: s(f, "closeDate"),
     companyId: s(f, "companyId"),
@@ -50,6 +57,7 @@ export async function updateDeal(f: FormData) {
     stage,
     priority: (s(f, "priority") as "P1") ?? before.priority,
     value: s(f, "value"),
+    currency: cur(f, before.currency),
     probability: f.get("probability") ? Number(f.get("probability")) : stageProbability(st, stage),
     closeDate: s(f, "closeDate"),
     companyId: s(f, "companyId"),
@@ -249,6 +257,7 @@ export async function createSubscription(f: FormData) {
     ownerId: u.id,
     name: s(f, "name") ?? "Subscription",
     value: s(f, "value"),
+    currency: cur(f, withDefaults(u.org.settings).currency),
     startDate: s(f, "startDate") ?? new Date().toISOString().slice(0, 10),
     endDate: s(f, "endDate") ?? new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
     dealId: s(f, "dealId"),

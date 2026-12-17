@@ -1,7 +1,8 @@
 import type { OrgSettings } from "@/db/schema";
+import { isCurrency } from "./format";
 
 export const DEFAULT_SETTINGS: OrgSettings = {
-  currency: "USD",
+  currency: "AED",
   stages: [
     { key: "enquiry", label: "Enquiry", probability: 5, kind: "open" },
     { key: "qualified", label: "Qualified", probability: 20, kind: "open" },
@@ -27,6 +28,7 @@ export function withDefaults(s: Partial<OrgSettings> | null | undefined): OrgSet
   return {
     ...DEFAULT_SETTINGS,
     ...(s || {}),
+    currency: isCurrency(s?.currency) ? s.currency : DEFAULT_SETTINGS.currency,
     integrations: { ...DEFAULT_SETTINGS.integrations, ...(s?.integrations || {}) },
     stages: s?.stages?.length ? s.stages : DEFAULT_SETTINGS.stages,
   };
