@@ -2,56 +2,107 @@ import { Suspense } from "react";
 import { passwordLogin } from "./actions";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { KanbanSquare, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import { brand, isGoogle } from "@/lib/brand";
 
 async function ErrorNote({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  return error ? <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">{error}</p> : null;
+  return error ? <p className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-sm text-red-300" role="alert">{error}</p> : null;
 }
 
 export default function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const openStages = brand.stages.filter((x) => x.kind === "open").slice(0, 4);
+  const points = [
+    { icon: KanbanSquare, title: "One pipeline for the whole team", text: "Every enquiry, proposal and client in one place, always up to date." },
+    { icon: Sparkles, title: "An assistant that does the updates", text: "Tell it what happened. It files the notes, moves the deal and drafts the follow-up." },
+    { icon: ShieldCheck, title: "You stay in control", text: "Every AI change can be undone, and no email goes out without your tap." },
+  ];
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center px-6">
-      <div className="absolute left-8 top-8"><Logo width={150} /></div>
-      <div className="absolute right-8 top-8"><ThemeToggle /></div>
-      <div className="orb mb-10" aria-hidden />
-      <p className="mb-4 flex items-center gap-2 text-sm text-muted">
-        <span className="h-2 w-2 rounded-full bg-emerald-400" /> {brand.modules.clients ? "AI operating platform" : "AI-native CRM"}
-      </p>
-      <h1 className="text-center text-5xl font-semibold tracking-tight sm:text-6xl">
-        {brand.loginHeadline[0]}
-        <br />
-        <span className="bg-gradient-to-r from-rose-400 to-red-500 bg-clip-text text-transparent">{brand.loginHeadline[1]}</span>
-      </h1>
-      <p className="mt-6 max-w-xl text-center text-muted">
-        {brand.loginBlurb}
-      </p>
+    <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+      {/* Brand side: desktop only. On phones the sign-in form is the whole page. */}
+      <aside className="relative hidden overflow-hidden border-r border-border bg-surface/60 p-12 lg:flex lg:flex-col xl:p-16">
+        <Logo width={150} />
+        <div className="my-auto max-w-lg py-8">
+          <h2 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
+            {brand.loginHeadline[0]}
+            <br />
+            <span className="text-rose-400">{brand.loginHeadline[1]}</span>
+          </h2>
+          <ul className="mt-8 space-y-5">
+            {points.map((p) => (
+              <li key={p.title} className="flex gap-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-rose-300"><p.icon size={18} aria-hidden /></span>
+                <span>
+                  <span className="block font-medium">{p.title}</span>
+                  <span className="mt-0.5 block text-sm leading-6 text-muted">{p.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {/* A sketch of the board in the company's own stages. Decorative: no real data. */}
+          <div className="mt-10 grid grid-cols-4 gap-3" aria-hidden>
+            {openStages.map((st, i) => (
+              <div key={st.key} className="rounded-xl border border-border bg-background/70 p-3">
+                <p className="truncate text-xs font-medium text-muted">{st.label}</p>
+                <div className="mt-3 space-y-2">
+                  {Array.from({ length: [3, 2, 2, 1][i] ?? 1 }).map((_, k) => (
+                    <div key={k} className="rounded-lg border border-border bg-surface p-2">
+                      <div className="h-1.5 w-4/5 rounded-full bg-foreground/25" />
+                      <div className="mt-1.5 h-1.5 w-1/2 rounded-full bg-foreground/10" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="text-sm text-muted">{brand.modules.clients ? "AI operating platform" : "AI-native CRM"} for {brand.name}</p>
+      </aside>
 
-      <div className="card mt-10 w-full max-w-md p-6">
-        <Suspense><ErrorNote searchParams={searchParams} /></Suspense>
-        <a href="/api/auth/login" className="btn-primary flex w-full items-center justify-center gap-3 py-3">
-          {isGoogle ? <><GoogleMark /> Continue with Google</> : <><MicrosoftMark /> Continue with your {brand.name} Microsoft account</>}
-        </a>
-        <p className="mt-4 text-center text-sm text-muted">
-          {isGoogle
-            ? "Use your Google Workspace account. You'll be asked to allow Gmail and Calendar so the platform can read, file and send your email when you tap Send."
-            : "Use your Outlook / Microsoft 365 work account. You see only your own deals and email unless you are a manager."}
-        </p>
-        <details className="mt-6 text-sm">
-          <summary className="cursor-pointer text-center text-muted underline">Super admin? Sign in with a password</summary>
-          <form action={passwordLogin} className="mt-4 space-y-3">
-            <label className="block">
-              <span className="label">Email</span>
-              <input name="email" type="email" required className="input" autoComplete="username" />
-            </label>
-            <label className="block">
-              <span className="label">Password</span>
-              <input name="password" type="password" required className="input" autoComplete="current-password" />
-            </label>
-            <button className="btn w-full">Sign in</button>
-          </form>
-        </details>
-      </div>
+      <section className="relative flex flex-col px-5 py-6 sm:px-10">
+        <div className="flex items-center justify-between">
+          <div className="lg:invisible"><Logo width={112} /></div>
+          <ThemeToggle />
+        </div>
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+          <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
+          <p className="mt-2 text-muted">Welcome back to {brand.appName}.</p>
+
+          <div className="mt-8">
+            <Suspense><ErrorNote searchParams={searchParams} /></Suspense>
+            <a href="/api/auth/login" className="btn flex w-full items-center justify-center gap-3 bg-surface py-3 text-base">
+              {isGoogle ? <><GoogleMark /> Continue with Google</> : <><MicrosoftMark /> Continue with Microsoft</>}
+            </a>
+            <p className="mt-3 text-sm leading-6 text-muted">
+              {isGoogle
+                ? "Use your Google Workspace account. You'll be asked to allow Gmail and Calendar, so the platform can read and file your email, and send it when you tap Send."
+                : `Use your ${brand.name} Outlook / Microsoft 365 work account. You see only your own deals and email unless you are a manager.`}
+            </p>
+
+            <div className="my-7 flex items-center gap-3 text-xs text-muted" role="separator">
+              <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+            </div>
+
+            <details className="group text-sm">
+              <summary className="btn-ghost w-full cursor-pointer list-none justify-center [&::-webkit-details-marker]:hidden">
+                <KeyRound size={15} aria-hidden /> Super admin? Sign in with a password
+              </summary>
+              <form action={passwordLogin} className="mt-4 space-y-3">
+                <label className="block">
+                  <span className="label">Email</span>
+                  <input name="email" type="email" required className="input py-2.5" autoComplete="username" placeholder={brand.emailPlaceholder} />
+                </label>
+                <label className="block">
+                  <span className="label">Password</span>
+                  <input name="password" type="password" required className="input py-2.5" autoComplete="current-password" />
+                </label>
+                <button className="btn-primary w-full py-2.5">Sign in</button>
+              </form>
+            </details>
+          </div>
+        </div>
+        <p className="text-center text-xs text-muted">Private workspace for {brand.name}. Access is by invitation only.</p>
+      </section>
     </main>
   );
 }

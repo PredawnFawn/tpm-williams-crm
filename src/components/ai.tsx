@@ -259,7 +259,7 @@ export function AiBar({ variant = "bar", apiOn = true }: { variant?: "bar" | "he
         e.preventDefault();
         run(text, context);
       }}
-      className={variant === "hero" ? "card p-2" : "card p-2 shadow-2xl"}
+      className={variant === "hero" ? "rounded-2xl border border-border bg-background p-1.5" : "card p-2 shadow-2xl"}
     >
       {showContext && (
         <textarea
@@ -273,15 +273,15 @@ export function AiBar({ variant = "bar", apiOn = true }: { variant?: "bar" | "he
         <button type="button" aria-label="Paste a transcript" title="Paste a transcript" className="btn-ghost" onClick={() => setShowContext((v) => !v)}>
           <Plus size={18} />
         </button>
-        <Sparkles size={18} className="shrink-0 text-rose-300" aria-hidden />
+        <Sparkles size={18} className="hidden shrink-0 text-rose-300 sm:block" aria-hidden />
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={listening ? "Listening…" : !apiOn ? "Ask Claude (opens your Claude app)" : variant === "hero" ? "Ask or tell me anything" : "Ask or tell your AI"}
+          placeholder={listening ? "Listening…" : !apiOn ? (variant === "hero" ? "Ask Claude" : "Ask Claude (opens your Claude app)") : variant === "hero" ? "Ask or tell me anything" : "Ask or tell your AI"}
           aria-label="Ask or tell your AI"
           className="min-w-0 flex-1 bg-transparent px-2 py-3 text-base outline-none placeholder:text-muted"
         />
-        <button type="button" onClick={toggleReadAloud} aria-pressed={readAloud} aria-label={readAloud ? "Stop reading answers aloud" : "Read answers aloud"} title={readAloud ? "Reading answers aloud. Click to turn off." : "Read answers aloud"} className={`btn-ghost ${readAloud ? "text-rose-300" : ""}`}>
+        <button type="button" onClick={toggleReadAloud} aria-pressed={readAloud} aria-label={readAloud ? "Stop reading answers aloud" : "Read answers aloud"} title={readAloud ? "Reading answers aloud. Click to turn off." : "Read answers aloud"} className={`btn-ghost hidden sm:inline-flex ${readAloud ? "text-rose-300" : ""}`}>
           {readAloud ? <Volume2 size={18} /> : <VolumeX size={18} />}
         </button>
         {canListen && (

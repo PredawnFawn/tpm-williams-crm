@@ -23,7 +23,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       <Sidebar isAdmin={user.role === "admin"} unread={n} initials={initials} />
-      <main className="ml-[84px] px-6 pb-40 pt-8 lg:px-12">{children}</main>
+      <main className="ml-[84px] px-3 pb-40 pt-6 sm:px-6 sm:pt-8 lg:px-12">{children}</main>
       <AiBar apiOn={Boolean(process.env.ANTHROPIC_API_KEY)} />
     </div>
   );
