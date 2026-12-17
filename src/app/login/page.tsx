@@ -20,7 +20,7 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ er
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* Brand side: desktop only. On phones the sign-in form is the whole page. */}
-      <aside className="relative hidden overflow-hidden border-r border-border bg-surface/60 p-12 lg:flex lg:flex-col xl:p-16">
+      <aside className="relative hidden overflow-hidden border-r border-border bg-surface/30 p-12 lg:flex lg:flex-col xl:p-16">
         <Logo width={150} />
         <div className="my-auto max-w-lg py-8">
           <h2 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
