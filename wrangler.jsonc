@@ -7,13 +7,20 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "tpm-williams-crm-test" }],
   "observability": { "enabled": true },
-  // Postgres through Hyperdrive. Create with:
-  //   npx wrangler hyperdrive create tpm-crm-test --connection-string="postgres://..."
+  "workers_dev": true,
+  // Plain settings. Secrets (SESSION_SECRET, CRON_SECRET, SUPERADMIN_PASSWORD, MS_CLIENT_SECRET,
+  // ANTHROPIC_API_KEY) are set on the Worker itself and never live in this file.
+  "vars": {
+    "APP_URL": "https://tpm-williams-crm-test.mikolaj-jindi.workers.dev",
+    "SUPERADMIN_EMAIL": "admin@tpmwilliams.test"
+  },
+  // Postgres (Neon) through the Hyperdrive config "tpm-crm-test". For another database:
+  //   npx wrangler hyperdrive create <name> --connection-string="postgres://..."
   // and put the id it prints here. The local string is only used by `npm run cf:preview`.
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      "id": "fe4f93c0ee5647e3813b50d22b1760ae",
       "localConnectionString": "postgres://crm:crm@localhost:5432/crm"
     }
   ],

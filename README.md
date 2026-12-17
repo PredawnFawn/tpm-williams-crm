@@ -87,6 +87,22 @@ Claude then sees exactly what that person can see in the CRM. Tools: `search_crm
 
 Any host that runs Next.js with a Postgres database works (Vercel + Neon, Azure App Service + Azure Database for PostgreSQL, or a container). Set the environment variables, run `npm run db:migrate` against the production database, then `npm run build && npm start`. Add the production redirect URIs to the Entra app registration and schedule the hourly job.
 
+## Cloudflare Workers (test environment)
+
+The test site runs on Cloudflare Workers through the OpenNext adapter, with Postgres on Neon reached through Hyperdrive. Settings are in `wrangler.jsonc`.
+
+- Build command: `npx opennextjs-cloudflare build`. Deploy command: `npx wrangler deploy`.
+- Secrets live on the Worker: `SESSION_SECRET`, `CRON_SECRET`, `SUPERADMIN_PASSWORD`, and later `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT_ID`, `ANTHROPIC_API_KEY`.
+- The hourly job is a Cron Trigger in `wrangler.jsonc`; no external scheduler is needed.
+- After the first deploy, and after any deploy that adds a migration, create or update the tables:
+
+  ```bash
+  curl -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/setup?seed=1"
+  ```
+
+  `seed=1` loads the fictional demo data, and only into an empty database.
+- `npm run cf:preview` runs the Workers build locally against a local Postgres (copy `.env` to `.dev.vars` first).
+
 ## Commands
 
 | Command | What it does |
