@@ -42,9 +42,11 @@ export default async function HomePage() {
       </h1>
       <p className="mt-3 text-lg text-muted">Tell me what happened, or give me a job. I&apos;ll do the rest.</p>
       <div className="mt-8 w-full">
-        <AiBar variant="hero" />
+        <AiBar variant="hero" apiOn={Boolean(process.env.ANTHROPIC_API_KEY)} />
         <p className="mt-3 text-center text-xs text-muted">
-          Your AI saves CRM changes on its own and you can undo any of them. Emails wait for your tap. Paste a transcript with +.
+          {process.env.ANTHROPIC_API_KEY
+            ? "Your AI saves CRM changes on its own and you can undo any of them. Emails wait for your tap. Paste a transcript with +."
+            : "Opens your Claude app, which works in this CRM through its connector (set it up once in Admin → Claude connection)."}
         </p>
       </div>
 

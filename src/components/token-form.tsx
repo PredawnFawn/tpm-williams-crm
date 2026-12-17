@@ -26,8 +26,14 @@ export function TokenForm({ mcpUrl }: { mcpUrl: string }) {
         <div className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm">
           <p className="font-medium">Copy this token now. It is shown only once.</p>
           <code className="mt-2 block break-all rounded-lg bg-background p-3">{token}</code>
-          <p className="mt-3 text-muted">In Claude, add a custom connector with this address and send the token as a Bearer authorization header:</p>
-          <code className="mt-2 block break-all rounded-lg bg-background p-3">{mcpUrl}</code>
+          <p className="mt-3 font-medium">Connect it to your Claude app (uses your Claude subscription, no extra cost):</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
+            <li>In Claude, open Settings, then Connectors, then Add custom connector.</li>
+            <li>Name it after this platform and paste the address below as the URL. Leave the advanced fields empty.</li>
+            <li>Click Add. In a new chat, turn the connector on and ask Claude to work in your CRM.</li>
+          </ol>
+          <code className="mt-2 block break-all rounded-lg bg-background p-3">{`${mcpUrl}?key=${token}`}</code>
+          <p className="mt-2 text-muted">Treat this address like a password. Revoke the token below if it ever leaks. Claude Desktop or Claude Code can instead use {mcpUrl} with the token as a Bearer header.</p>
         </div>
       )}
     </div>

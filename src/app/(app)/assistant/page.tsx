@@ -31,7 +31,7 @@ export default async function AssistantPage() {
     : [];
   return (
     <div className="mx-auto max-w-3xl">
-      <Chat suggestions={SUGGESTIONS} firstName={user.name.split(" ")[0]} />
+      <Chat suggestions={SUGGESTIONS} firstName={user.name.split(" ")[0]} apiOn={Boolean(process.env.ANTHROPIC_API_KEY)} />
       <details className="mt-10">
         <summary className="cursor-pointer text-sm text-muted">Everything your AI did, newest first</summary>
       <PageHeader title="AI activity" subtitle="Any change can be undone." />

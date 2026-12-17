@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { brand } from "@/lib/brand";
 import { ArrowRight, Sparkles, Undo2, X, Loader2, Plus, Mic, Square, Volume2, VolumeX } from "lucide-react";
 
 // Voice uses what the browser already has (Chrome, Edge, Safari): speech recognition to dictate,
@@ -36,6 +37,16 @@ type Result = { prompt: string; reply: string; changes: Change[]; runId: string 
 
 const EVENT = "tpmw-ai-run";
 
+/**
+ * Without an Anthropic API key the CRM hands the request to the Claude app instead (covered by the
+ * person's Claude subscription). Claude then works in the CRM through its connector (Admin → Claude connection).
+ */
+export function openInClaude(prompt: string, context?: string) {
+  let q = `Using my ${brand.appName} connector: ${prompt.trim()}`;
+  if (context) q += `\n\nContext:\n${context}`;
+  window.open(`https://claude.ai/new?q=${encodeURIComponent(q.slice(0, 6000))}`, "_blank", "noopener");
+}
+
 /** Ask the assistant from anywhere: `askAi("Review my pipeline")`. */
 export function askAi(prompt: string, context?: string) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: { prompt, context } }));
@@ -64,7 +75,7 @@ export function AiButton({ prompt, label, className = "btn" }: { prompt: string;
   );
 }
 
-export function AiBar({ variant = "bar" }: { variant?: "bar" | "hero" }) {
+export function AiBar({ variant = "bar", apiOn = true }: { variant?: "bar" | "hero"; apiOn?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [text, setText] = useState("");
@@ -141,6 +152,13 @@ export function AiBar({ variant = "bar" }: { variant?: "bar" | "hero" }) {
           ctx = JSON.parse(el.textContent);
         } catch {}
       }
+    }
+    if (!apiOn) {
+      openInClaude(prompt, typeof ctx === "string" ? ctx : ctx ? JSON.stringify(ctx) : undefined);
+      setText("");
+      setContext("");
+      setShowContext(false);
+      return;
     }
     busyRef.current = true;
     setBusy(true);
@@ -259,7 +277,7 @@ export function AiBar({ variant = "bar" }: { variant?: "bar" | "hero" }) {
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={listening ? "Listening…" : variant === "hero" ? "Ask or tell me anything" : "Ask or tell your AI"}
+          placeholder={listening ? "Listening…" : !apiOn ? "Ask Claude (opens your Claude app)" : variant === "hero" ? "Ask or tell me anything" : "Ask or tell your AI"}
           aria-label="Ask or tell your AI"
           className="min-w-0 flex-1 bg-transparent px-2 py-3 text-base outline-none placeholder:text-muted"
         />

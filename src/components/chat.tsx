@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Loader2, Sparkles, Undo2, RotateCcw, Paperclip } from "lucide-react";
+import { openInClaude } from "@/components/ai";
 
 type Change = { id: string; summary: string };
 type Msg = { role: "user" | "assistant"; content: string; changes?: Change[]; runId?: string | null; undone?: string[]; error?: boolean };
@@ -13,7 +14,7 @@ const STORE = "crm-chat-v1";
  * A real conversation with the assistant: it remembers the last turns, can research the web,
  * and every change it makes is listed under its reply with an Undo button.
  */
-export function Chat({ suggestions, firstName }: { suggestions: { label: string; prompt: string }[]; firstName: string }) {
+export function Chat({ suggestions, firstName, apiOn = true }: { suggestions: { label: string; prompt: string }[]; firstName: string; apiOn?: boolean }) {
   const router = useRouter();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -49,6 +50,13 @@ export function Chat({ suggestions, firstName }: { suggestions: { label: string;
 
   async function send(prompt: string) {
     if (!prompt.trim() || busy) return;
+    if (!apiOn) {
+      openInClaude(prompt, context || undefined);
+      setText("");
+      setContext("");
+      setShowContext(false);
+      return;
+    }
     const history = msgs.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
     setMsgs((m) => [...m, { role: "user", content: prompt }]);
     setText("");

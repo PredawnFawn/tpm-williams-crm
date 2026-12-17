@@ -17,7 +17,9 @@ export const maxDuration = 60;
 
 async function authenticate(req: Request): Promise<CurrentUser | null> {
   const h = req.headers.get("authorization") ?? "";
-  const token = h.toLowerCase().startsWith("bearer ") ? h.slice(7).trim() : "";
+  // A Bearer header (Claude Desktop, Claude Code), or the token in the address, because a
+  // claude.ai custom connector takes only a URL. The address then acts as a password.
+  const token = h.toLowerCase().startsWith("bearer ") ? h.slice(7).trim() : (new URL(req.url).searchParams.get("key") ?? "").trim();
   if (!token) return null;
   const hash = createHash("sha256").update(token).digest("hex");
   const row = await db.query.apiTokens.findFirst({ where: eq(schema.apiTokens.tokenHash, hash) });

@@ -71,7 +71,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <ul className="mt-4 space-y-2">
           <Status ok={googleConfigured()}>Google sign-in {googleConfigured() ? "is configured (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set)." : "is missing: add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the server settings. See the README."}</Status>
           <Status ok={Boolean(org.tenantId)}>{org.tenantId ? `Workspace domain: ${org.tenantId}. People from other domains need to be added below.` : "Nobody has signed in with Google yet."}</Status>
-          <Status ok={Boolean(process.env.ANTHROPIC_API_KEY)}>AI assistant {process.env.ANTHROPIC_API_KEY ? "is switched on." : "is off: add ANTHROPIC_API_KEY to the server settings."}</Status>
+          <Status ok={Boolean(process.env.ANTHROPIC_API_KEY)}>AI assistant {process.env.ANTHROPIC_API_KEY ? "is switched on." : "runs in your Claude app (no extra cost): the AI buttons open Claude, which works here through the Claude connection below. Add ANTHROPIC_API_KEY on the server only if you want chat, voice and agents inside the platform (paid per use)."}</Status>
         </ul>
       </section>
 
@@ -85,7 +85,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Status ok={microsoftConfigured()}>App registration {microsoftConfigured() ? "is configured (MS_CLIENT_ID and MS_CLIENT_SECRET are set)." : "is missing: add MS_CLIENT_ID and MS_CLIENT_SECRET to the server settings. See the README."}</Status>
           <Status ok={Boolean(org.adminConsentAt)}>{org.adminConsentAt ? `Organization connected ${relTime(org.adminConsentAt)} (tenant ${org.tenantId}).` : "Organization not connected yet."}</Status>
           <Status ok={Boolean(org.lastUserSyncAt)}>{org.lastUserSyncAt ? `Accounts last synced ${relTime(org.lastUserSyncAt)}. They also sync every night.` : "Accounts have not been synced yet."}</Status>
-          <Status ok={Boolean(process.env.ANTHROPIC_API_KEY)}>AI assistant {process.env.ANTHROPIC_API_KEY ? "is switched on." : "is off: add ANTHROPIC_API_KEY to the server settings."}</Status>
+          <Status ok={Boolean(process.env.ANTHROPIC_API_KEY)}>AI assistant {process.env.ANTHROPIC_API_KEY ? "is switched on." : "runs in your Claude app (no extra cost): the AI buttons open Claude, which works here through the Claude connection below. Add ANTHROPIC_API_KEY on the server only if you want chat, voice and agents inside the platform (paid per use)."}</Status>
         </ul>
         <div className="mt-5 flex flex-wrap gap-3">
           <a href="/api/admin/consent" className="btn-primary">{org.adminConsentAt ? "Reconnect organization" : "Connect the whole organization"}</a>
