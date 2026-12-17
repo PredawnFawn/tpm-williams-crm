@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
-import { ArrowUpRight, CalendarDays, CheckSquare, Clock, Mail, Plus, Sparkles, UserPlus } from "lucide-react";
+import { ArrowUpRight, Briefcase, CalendarDays, Megaphone, CheckSquare, Clock, Mail, Plus, Sparkles, UserPlus } from "lucide-react";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { visible } from "@/lib/scope";
@@ -11,6 +11,7 @@ import { AiBar, AiButton } from "@/components/ai";
 import { stageDot } from "@/components/ui";
 import { todaysEvents } from "@/lib/mail";
 import { brand, calendarName } from "@/lib/brand";
+import { CHANNEL_LABEL } from "./content/labels";
 
 export const metadata = { title: "Home" };
 
@@ -79,6 +80,10 @@ export default async function HomePage() {
     db.select().from(emailDrafts).where(and(eq(emailDrafts.userId, user.id), eq(emailDrafts.status, "draft"), gte(emailDrafts.createdAt, sql`now() - interval '14 days'`))).limit(5),
     user.org.settings.integrations?.outlookCalendar !== false ? todaysMeetings(user.id) : Promise.resolve(null),
     brand.modules.contracts ? overduePayments(user, s.currency) : Promise.resolve(null),
+  ]);
+  const [clientWork, content] = await Promise.all([
+    brand.modules.clients ? clientWorkDue(user.orgId) : Promise.resolve(null),
+    brand.modules.content ? contentReady(user.orgId) : Promise.resolve(null),
   ]);
   const first = user.name.split(" ")[0];
   const now = new Date();
@@ -212,6 +217,42 @@ export default async function HomePage() {
             )}
           </Panel>
 
+          {clientWork && (
+            <Panel title="Client work due this week" count={clientWork.length} href="/clients" linkLabel="All clients">
+              {clientWork.length === 0 ? <p className="text-sm text-muted">Nothing due on the client boards this week.</p> : (
+                <ul className="space-y-2 text-sm">
+                  {clientWork.map((k) => (
+                    <li key={k.id} className="flex items-start gap-2">
+                      <Briefcase size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden />
+                      <Link href={`/clients/${k.companyId}`} className="min-w-0 hover:underline">
+                        <span className="block truncate">{k.title}</span>
+                        <span className={`block truncate ${k.dueDate && k.dueDate < todayIso ? "text-red-300" : "text-muted"}`}>{k.client}{k.dueDate ? ` · ${shortDate(k.dueDate)}` : ""}{k.column === "waiting" ? " · waiting on them" : ""}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
+
+          {content && (
+            <Panel title="Content to post" count={content.length} href="/content" linkLabel="Open content">
+              {content.length === 0 ? <p className="text-sm text-muted">No drafts ready. Ask your AI for post ideas.</p> : (
+                <ul className="space-y-2 text-sm">
+                  {content.map((c) => (
+                    <li key={c.id} className="flex items-start gap-2">
+                      <Megaphone size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden />
+                      <Link href={`/content/${c.id}`} className="min-w-0 hover:underline">
+                        <span className="block truncate">{c.title}</span>
+                        <span className="block truncate text-muted">{CHANNEL_LABEL[c.channel]} · {c.status}{c.scheduledFor ? ` · ${shortDate(c.scheduledFor)}` : ""}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
+
           <Panel title="Tasks due" count={dueToday.length} href="/tasks">
             {dueToday.length === 0 ? <p className="text-sm text-muted">Nothing due today.</p> : (
               <ul className="space-y-2 text-sm">
@@ -244,4 +285,25 @@ export default async function HomePage() {
       </div>
     </div>
   );
+}
+
+async function clientWorkDue(orgId: string) {
+  const k = schema.clientCards;
+  return db
+    .select({ id: k.id, title: k.title, dueDate: k.dueDate, column: k.column, companyId: k.companyId, client: schema.companies.name })
+    .from(k)
+    .innerJoin(schema.companies, eq(k.companyId, schema.companies.id))
+    .where(and(eq(k.orgId, orgId), ne(k.column, "done"), ne(k.column, "backlog"), isNotNull(k.dueDate), lte(k.dueDate, sql`current_date + 7`)))
+    .orderBy(asc(k.dueDate))
+    .limit(6);
+}
+
+async function contentReady(orgId: string) {
+  const c = schema.contentItems;
+  return db
+    .select({ id: c.id, title: c.title, channel: c.channel, status: c.status, scheduledFor: c.scheduledFor })
+    .from(c)
+    .where(and(eq(c.orgId, orgId), sql`${c.status} in ('drafting','ready','scheduled')`))
+    .orderBy(sql`case ${c.status} when 'scheduled' then 0 when 'ready' then 1 else 2 end`, asc(c.scheduledFor))
+    .limit(5);
 }
