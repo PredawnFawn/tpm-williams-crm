@@ -1,0 +1,282 @@
+import {
+  pgTable,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  numeric,
+  jsonb,
+  uuid,
+  date,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+export type OrgSettings = {
+  currency: string;
+  stages: { key: string; label: string; probability: number; kind: "open" | "won" | "lost" }[];
+  autopilotHour: number;
+  aiModel: string;
+  integrations: {
+    outlookMail: boolean;
+    outlookCalendar: boolean;
+    outlookContacts: boolean;
+    teams: boolean;
+    oneDrive: boolean;
+  };
+  teamsWebhookUrl?: string;
+  staleDays: number;
+};
+
+export const organizations = pgTable("organizations", {
+  id: id(),
+  name: text("name").notNull(),
+  tenantId: text("tenant_id"),
+  primaryDomain: text("primary_domain"),
+  adminConsentAt: timestamp("admin_consent_at", { withTimezone: true }),
+  lastUserSyncAt: timestamp("last_user_sync_at", { withTimezone: true }),
+  settings: jsonb("settings").$type<OrgSettings>().notNull(),
+  createdAt: createdAt(),
+});
+
+export const users = pgTable(
+  "users",
+  {
+    id: id(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id),
+    msOid: text("ms_oid"),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    jobTitle: text("job_title"),
+    department: text("department"),
+    role: text("role").$type<"admin" | "manager" | "member">().notNull().default("member"),
+    active: boolean("active").notNull().default(true),
+    passwordHash: text("password_hash"),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("users_email_idx").on(t.email)],
+);
+
+export const msTokens = pgTable("ms_tokens", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  scope: text("scope"),
+});
+
+export const companies = pgTable("companies", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  ownerId: uuid("owner_id").references(() => users.id),
+  name: text("name").notNull(),
+  domain: text("domain"),
+  country: text("country"),
+  industry: text("industry"),
+  companyType: text("company_type"),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: id(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id),
+    ownerId: uuid("owner_id").references(() => users.id),
+    companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name"),
+    jobTitle: text("job_title"),
+    email: text("email"),
+    phone: text("phone"),
+    country: text("country"),
+    lastContactAt: timestamp("last_contact_at", { withTimezone: true }),
+    nextStep: text("next_step"),
+    nextStepDate: date("next_step_date"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("contacts_email_idx").on(t.email)],
+);
+
+export const deals = pgTable("deals", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  ownerId: uuid("owner_id").references(() => users.id),
+  companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+  contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  stage: text("stage").notNull(),
+  priority: text("priority").$type<"P1" | "P2" | "P3">().notNull().default("P2"),
+  value: numeric("value", { precision: 14, scale: 2 }),
+  probability: integer("probability"),
+  closeDate: date("close_date"),
+  source: text("source"),
+  leadQuality: text("lead_quality").$type<"strong" | "medium" | "weak" | "junk">(),
+  region: text("region"),
+  viaPartner: boolean("via_partner").notNull().default(false),
+  partnerName: text("partner_name"),
+  inProcurement: boolean("in_procurement").notNull().default(false),
+  nextStep: text("next_step"),
+  nextStepDate: date("next_step_date"),
+  lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+  firstResponseAt: timestamp("first_response_at", { withTimezone: true }),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  lostReason: text("lost_reason"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const activities = pgTable("activities", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  userId: uuid("user_id").references(() => users.id),
+  dealId: uuid("deal_id").references(() => deals.id, { onDelete: "cascade" }),
+  contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
+  type: text("type").$type<"note" | "email" | "call" | "meeting" | "stage" | "ai" | "file" | "transcript">().notNull(),
+  subject: text("subject"),
+  body: text("body"),
+  externalId: text("external_id"),
+  url: text("url"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const tasks = pgTable("tasks", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  ownerId: uuid("owner_id").references(() => users.id),
+  dealId: uuid("deal_id").references(() => deals.id, { onDelete: "cascade" }),
+  contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  kind: text("kind").$type<"email" | "call" | "todo" | "meeting">().notNull().default("todo"),
+  dueAt: timestamp("due_at", { withTimezone: true }),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const subscriptions = pgTable("subscriptions", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  dealId: uuid("deal_id").references(() => deals.id, { onDelete: "set null" }),
+  companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+  ownerId: uuid("owner_id").references(() => users.id),
+  name: text("name").notNull(),
+  value: numeric("value", { precision: 14, scale: 2 }),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  status: text("status").$type<"active" | "renewing" | "ended">().notNull().default("active"),
+  flaggedAt: timestamp("flagged_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const templates = pgTable("templates", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  ownerId: uuid("owner_id").references(() => users.id),
+  scope: text("scope").$type<"team" | "personal">().notNull(),
+  category: text("category").notNull(),
+  name: text("name").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  usedCount: integer("used_count").notNull().default(0),
+  updatedAt: updatedAt(),
+});
+
+export const emailDrafts = pgTable("email_drafts", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  dealId: uuid("deal_id").references(() => deals.id, { onDelete: "set null" }),
+  contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  to: text("to").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  replyToMessageId: text("reply_to_message_id"),
+  status: text("status").$type<"draft" | "sent" | "discarded">().notNull().default("draft"),
+  createdBy: text("created_by").$type<"ai" | "user">().notNull().default("user"),
+  createdAt: createdAt(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+});
+
+export const forecastSnapshots = pgTable("forecast_snapshots", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  weekStart: date("week_start").notNull(),
+  openValue: numeric("open_value", { precision: 14, scale: 2 }).notNull(),
+  weighted: numeric("weighted", { precision: 14, scale: 2 }).notNull(),
+  openDeals: integer("open_deals").notNull(),
+  byStage: jsonb("by_stage").$type<Record<string, { value: number; weighted: number; count: number }>>().notNull(),
+  createdAt: createdAt(),
+});
+
+/** Every change the AI makes is recorded here so it can be undone. */
+export const aiChanges = pgTable("ai_changes", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  userId: uuid("user_id").references(() => users.id),
+  runId: uuid("run_id").notNull(),
+  entity: text("entity").$type<"deal" | "contact" | "company" | "task" | "activity" | "email_draft">().notNull(),
+  entityId: uuid("entity_id").notNull(),
+  action: text("action").$type<"create" | "update" | "delete">().notNull(),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  summary: text("summary").notNull(),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const aiRuns = pgTable("ai_runs", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  userId: uuid("user_id").references(() => users.id),
+  source: text("source").$type<"chat" | "autopilot" | "teams">().notNull(),
+  prompt: text("prompt").notNull(),
+  reply: text("reply"),
+  createdAt: createdAt(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  body: text("body"),
+  link: text("link"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const auditLog = pgTable("audit_log", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  actorId: uuid("actor_id").references(() => users.id),
+  action: text("action").notNull(),
+  detail: text("detail"),
+  createdAt: createdAt(),
+});
+
+/** Personal access tokens for the MCP connection (Claude and other AI clients). Only the hash is stored. */
+export const apiTokens = pgTable("api_tokens", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export type User = typeof users.$inferSelect;
+export type Deal = typeof deals.$inferSelect;
+export type Contact = typeof contacts.$inferSelect;
+export type Company = typeof companies.$inferSelect;
+export type Task = typeof tasks.$inferSelect;
+export type Organization = typeof organizations.$inferSelect;
