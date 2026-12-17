@@ -4,12 +4,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Sparkles, Search, Home, Columns3, List, Users, Building2, Mail, CheckSquare,
-  Banknote, FileText, TrendingUp, BarChart3, Bell, Shield, LogOut,
+  Banknote, FileText, TrendingUp, BarChart3, Bell, Shield, LogOut, Briefcase, Megaphone, Brain,
 } from "lucide-react";
+import { brand } from "@/lib/brand";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 
 const groups = [
+  ...(brand.modules.clients
+    ? [[
+        { href: "/clients", label: "Clients", icon: Briefcase },
+        ...(brand.modules.content ? [{ href: "/content", label: "Content", icon: Megaphone }] : []),
+      ]]
+    : []),
   [
     { href: "/", label: "Home", icon: Home },
     { href: "/pipeline", label: "Pipeline", icon: Columns3 },
@@ -22,6 +29,7 @@ const groups = [
   [
     { href: "/contracts", label: "Contracts & payments", icon: Banknote },
     { href: "/templates", label: "Templates", icon: FileText },
+    { href: "/brain", label: "Company brain", icon: Brain },
     { href: "/forecast", label: "Forecast", icon: TrendingUp },
     { href: "/reports", label: "Reports", icon: BarChart3 },
   ],
@@ -52,7 +60,7 @@ export function Sidebar({ isAdmin, unread, initials }: { isAdmin: boolean; unrea
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
     <nav className="fixed inset-y-3 left-3 z-40 flex w-[68px] flex-col items-center gap-0.5 rounded-2xl border [@media(max-height:640px)]:gap-0 border-border bg-surface/90 py-3 backdrop-blur">
-      <Link href="/" className="mb-1 shrink-0 [@media(max-height:540px)]:hidden" aria-label="TPM Williams CRM">
+      <Link href="/" className="mb-1 shrink-0 [@media(max-height:540px)]:hidden" aria-label={brand.appName}>
         <Logo width={50} />
       </Link>
       <Link

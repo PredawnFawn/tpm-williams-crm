@@ -1,17 +1,10 @@
 import type { OrgSettings } from "@/db/schema";
 import { isCurrency } from "./format";
+import { brand, EMPTY_PROFILE, isGoogle, type CompanyProfile } from "./brand";
 
 export const DEFAULT_SETTINGS: OrgSettings = {
   currency: "AED",
-  stages: [
-    { key: "enquiry", label: "Enquiry", probability: 5, kind: "open" },
-    { key: "qualified", label: "Qualified", probability: 20, kind: "open" },
-    { key: "fee_proposal", label: "Fee proposal", probability: 35, kind: "open" },
-    { key: "submitted", label: "Submitted", probability: 50, kind: "open" },
-    { key: "negotiation", label: "Negotiation", probability: 75, kind: "open" },
-    { key: "won", label: "Won", probability: 100, kind: "won" },
-    { key: "lost", label: "Lost", probability: 0, kind: "lost" },
-  ],
+  stages: brand.stages,
   autopilotHour: 7,
   aiModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
   integrations: {
@@ -29,9 +22,20 @@ export function withDefaults(s: Partial<OrgSettings> | null | undefined): OrgSet
     ...DEFAULT_SETTINGS,
     ...(s || {}),
     currency: isCurrency(s?.currency) ? s.currency : DEFAULT_SETTINGS.currency,
-    integrations: { ...DEFAULT_SETTINGS.integrations, ...(s?.integrations || {}) },
+    // Teams, OneDrive and Outlook contacts only exist on Microsoft 365 deployments.
+    integrations: isGoogle
+      ? { ...DEFAULT_SETTINGS.integrations, ...(s?.integrations || {}), teams: false, oneDrive: false, outlookContacts: false }
+      : { ...DEFAULT_SETTINGS.integrations, ...(s?.integrations || {}) },
     stages: s?.stages?.length ? s.stages : DEFAULT_SETTINGS.stages,
   };
+}
+
+/** The Company brain, falling back to the brand's starter profile for anything not filled in yet. */
+export function profileOf(s: Partial<OrgSettings> | null | undefined): CompanyProfile {
+  const saved = s?.profile ?? EMPTY_PROFILE;
+  const out = { ...EMPTY_PROFILE, ...brand.starterProfile } as CompanyProfile;
+  for (const [k, v] of Object.entries(saved)) if (v) (out as Record<string, unknown>)[k] = v;
+  return out;
 }
 
 export function openStageKeys(s: OrgSettings) {

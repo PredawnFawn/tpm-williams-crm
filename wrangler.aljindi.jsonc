@@ -1,0 +1,32 @@
+{
+  // Al Jindi Advisory: the same code as wrangler.jsonc, built with NEXT_PUBLIC_BRAND=aljindi.
+  // Build:  npx opennextjs-cloudflare build --config wrangler.aljindi.jsonc
+  // Deploy: npx wrangler deploy --config wrangler.aljindi.jsonc
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "al-jindi-advisory-test",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "al-jindi-advisory-test" }],
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  // Secrets (SESSION_SECRET, CRON_SECRET, SUPERADMIN_PASSWORD, GOOGLE_CLIENT_SECRET,
+  // ANTHROPIC_API_KEY) are set on the Worker itself and never live in this file.
+  "vars": {
+    "NEXT_PUBLIC_BRAND": "aljindi",
+    "APP_URL": "https://al-jindi-advisory-test.mikolaj-jindi.workers.dev",
+    "SUPERADMIN_EMAIL": "admin@aljindiadvisory.test",
+    "ADMIN_EMAILS": "mick@aljindiadvisory.com",
+    "GOOGLE_WORKSPACE_DOMAIN": "aljindiadvisory.com"
+  },
+  // Its own Postgres database, through its own Hyperdrive config.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "HYPERDRIVE_ID_PENDING",
+      "localConnectionString": "postgres://crm:crm@localhost:5432/crm"
+    }
+  ],
+  "triggers": { "crons": ["0 * * * *"] }
+}

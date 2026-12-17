@@ -6,23 +6,14 @@ import { staleDeals, settingsOf } from "@/lib/queries";
 import { stageLabel } from "@/lib/settings";
 import { daysSince, greeting } from "@/lib/format";
 import { AiBar, AiButton } from "@/components/ai";
-import { graph } from "@/lib/microsoft";
+import { todaysEvents } from "@/lib/mail";
+import { calendarName } from "@/lib/brand";
 
 export const metadata = { title: "Home" };
 
-type GraphEvent = { id: string; subject: string; start: { dateTime: string }; webLink: string; isOnlineMeeting?: boolean };
-
 async function todaysMeetings(userId: string) {
   try {
-    const start = new Date();
-    const end = new Date();
-    end.setHours(23, 59, 59);
-    const r = await graph<{ value: GraphEvent[] }>(
-      userId,
-      `/me/calendarView?startDateTime=${start.toISOString()}&endDateTime=${end.toISOString()}&$select=subject,start,webLink,isOnlineMeeting&$orderby=start/dateTime&$top=5`,
-      { headers: { Prefer: 'outlook.timezone="UTC"' } },
-    );
-    return r.value;
+    return await todaysEvents(userId);
   } catch {
     return null;
   }
@@ -47,13 +38,15 @@ export default async function HomePage() {
         <span className="h-2 w-2 rounded-full bg-emerald-400" /> Your AI acts on its own · autopilot around {String(s.autopilotHour).padStart(2, "0")}:00
       </p>
       <h1 className="mt-6 text-center text-5xl font-semibold tracking-tight">
-        {greeting(hour)}, <span className="bg-gradient-to-r from-rose-400 to-red-500 bg-clip-text text-transparent">{first}</span>
+        {greeting(hour)}, <span className="bg-gradient-to-r from-rose-400 to-accent bg-clip-text text-transparent">{first}</span>
       </h1>
       <p className="mt-3 text-lg text-muted">Tell me what happened, or give me a job. I&apos;ll do the rest.</p>
       <div className="mt-8 w-full">
-        <AiBar variant="hero" />
+        <AiBar variant="hero" apiOn={Boolean(process.env.ANTHROPIC_API_KEY)} />
         <p className="mt-3 text-center text-xs text-muted">
-          Your AI saves CRM changes on its own and you can undo any of them. Emails wait for your tap. Paste a transcript with +.
+          {process.env.ANTHROPIC_API_KEY
+            ? "Your AI saves CRM changes on its own and you can undo any of them. Emails wait for your tap. Paste a transcript with +."
+            : "Opens your Claude app, which works in this CRM through its connector (set it up once in Admin → Claude connection)."}
         </p>
       </div>
 
@@ -72,12 +65,12 @@ export default async function HomePage() {
 
       {meetings && meetings.length > 0 && (
         <section className="card mt-4 w-full p-5">
-          <h2 className="mb-3 font-medium">Today in Outlook <span className="text-muted">{meetings.length}</span></h2>
+          <h2 className="mb-3 font-medium">Today in {calendarName} <span className="text-muted">{meetings.length}</span></h2>
           <ul className="space-y-2">
             {meetings.map((m) => (
               <li key={m.id} className="flex items-center justify-between text-sm">
-                <a href={m.webLink} target="_blank" rel="noreferrer" className="hover:underline">{m.subject}</a>
-                <span className="text-muted">{new Date(m.start.dateTime + "Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                <a href={m.link} target="_blank" rel="noreferrer" className="hover:underline">{m.subject}</a>
+                <span className="text-muted">{m.start.length > 10 ? new Date(m.start).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }) : "All day"}</span>
               </li>
             ))}
           </ul>

@@ -4,7 +4,8 @@ import { Inbox, Send, Star, FileText, Mail, ExternalLink } from "lucide-react";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { settingsOf } from "@/lib/queries";
-import { getMail, listMail, type MailMessage } from "@/lib/m365";
+import { getMail, listMail, type MailMessage } from "@/lib/mail";
+import { mailName, isGoogle } from "@/lib/brand";
 import { relTime } from "@/lib/format";
 import { Empty } from "@/components/ui";
 import { AiButton } from "@/components/ai";
@@ -17,7 +18,7 @@ export const metadata = { title: "Inbox" };
 const FOLDERS = [
   { key: "inbox", label: "Inbox", icon: Inbox },
   { key: "sent", label: "Sent", icon: Send },
-  { key: "starred", label: "Flagged", icon: Star },
+  { key: "starred", label: isGoogle ? "Starred" : "Flagged", icon: Star },
   { key: "drafts", label: "CRM drafts", icon: FileText },
   { key: "all", label: "All mail", icon: Mail },
 ];
@@ -37,7 +38,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   let messages: MailMessage[] = [];
   let error: string | null = null;
-  if (!s.integrations.outlookMail) error = "Outlook mail is switched off for the organization. An admin can switch it on in the admin panel.";
+  if (!s.integrations.outlookMail) error = `${mailName} is switched off for the organization. An admin can switch it on in the admin panel.`;
   else if (folder !== "drafts") {
     try {
       messages = await listMail(user.id, folder, sp.q);
@@ -128,7 +129,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <input name="subject" required defaultValue={openDraft?.subject ?? ""} placeholder="Subject" aria-label="Subject" className="input" />
             <textarea name="body" required defaultValue={openDraft?.body ?? ""} placeholder="Message" aria-label="Message" className="input h-80" />
             <div className="flex items-center gap-3">
-              <SubmitButton>{openDraft ? "Send from my Outlook" : "Save draft"}</SubmitButton>
+              <SubmitButton>{openDraft ? `Send from my ${mailName}` : "Save draft"}</SubmitButton>
               {openDraft && <DiscardDraft id={openDraft.id} />}
               <p className="text-sm text-muted">{openDraft ? "Nothing is sent until you tap Send." : "Save it, then review and send."}</p>
             </div>
@@ -143,7 +144,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <div className="flex flex-wrap gap-2">
                 <AiButton label="Write the reply" prompt={`Draft a reply to this email from ${open.from?.emailAddress.name} <${open.from?.emailAddress.address}> with subject "${open.subject}". Use what the CRM knows about them.`} />
                 <AiButton label="File it on a deal" prompt={`File this email from ${open.from?.emailAddress.address} on the right deal: log it as an email activity, update the next step if needed and set a follow-up task. Create the contact if they are missing.`} />
-                {open.webLink && <a href={open.webLink} target="_blank" rel="noreferrer" className="btn-ghost"><ExternalLink size={14} /> Outlook</a>}
+                {open.webLink && <a href={open.webLink} target="_blank" rel="noreferrer" className="btn-ghost"><ExternalLink size={14} /> {mailName}</a>}
               </div>
             </div>
             <pre className="mt-6 whitespace-pre-wrap font-sans text-sm leading-6" data-ai-context>{open.body?.content}</pre>

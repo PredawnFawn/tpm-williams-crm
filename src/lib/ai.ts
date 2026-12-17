@@ -9,6 +9,8 @@ import { withDefaults, stageLabel, stageProbability, openStageKeys } from "./set
 import { fullName } from "./format";
 import { daysLate, draftReminder, paymentState } from "./contracts";
 import { dealValueIn } from "./queries";
+import { brand, mailName } from "./brand";
+import { agencyTools, AGENCY_TOOL_NAMES, brainPrompt, runAgencyTool } from "./ai-agency";
 
 type Ctx = { user: CurrentUser; runId: string; changes: ChangeSummary[] };
 export type ChangeSummary = { id: string; summary: string };
@@ -107,8 +109,15 @@ export function crmTools(stageKeys: string[]): Anthropic.Tool[] {
       input_schema: { type: "object", properties: { to: str, subject: str, body: str, dealId: str, contactId: str }, required: ["to", "subject", "body"] },
     },
     { name: "pipeline_summary", description: "Totals by stage: count, value and weighted value of open deals, plus won/lost in the last 30 days.", input_schema: { type: "object", properties: {} } },
+    ...agencyTools(),
   ];
 }
+
+/** Anthropic-hosted web research for the chat: search the web and read pages. */
+const WEB_TOOLS = [
+  { type: "web_search_20260318", name: "web_search", max_uses: 12 },
+  { type: "web_fetch_20260318", name: "web_fetch", max_uses: 15 },
+] as unknown as Anthropic.ToolUnion[];
 
 async function getVisibleDeal(ctx: Ctx, id: string) {
   return db.query.deals.findFirst({ where: visible(ctx.user, deals.orgId, deals.ownerId, eq(deals.id, id)) });
@@ -288,6 +297,9 @@ async function run(ctx: Ctx, name: string, input: Record<string, unknown>): Prom
     case "pipeline_summary":
       return pipelineSummary(u);
     default:
+      if (AGENCY_TOOL_NAMES.has(name)) {
+        return runAgencyTool(u, (entity, entityId, action, before, after, summary) => record(ctx, entity, entityId, action, before, after, summary), name, input);
+      }
       return { error: `Unknown tool ${name}` };
   }
 }
@@ -314,20 +326,37 @@ export async function pipelineSummary(u: CurrentUser) {
 
 function systemPrompt(u: CurrentUser) {
   const s = withDefaults(u.org.settings);
-  return `You are the AI assistant inside the TPM Williams CRM. You work for ${u.name} (${u.role}).
+  const brain = brainPrompt(u);
+  const agency = brand.modules.clients
+    ? `
+- ${u.org.name} is an agency. Clients (companies with a client status) each have a board of cards: backlog, todo, doing, waiting (on the client), done. When the user mentions work for a client, put it on that client's board. When a deal is won, mark the company an active client.
+- Content: when asked for LinkedIn posts, articles or ideas, write them in the voice in the Company brain (or the client's voice for client work), save each with create_content and always design a visual for LinkedIn posts. Content is never posted by you; the user downloads and posts it.`
+    : "";
+  return `You are the AI assistant inside ${brand.appName}, the operating platform of ${u.org.name}. You work for ${u.name} (${u.role}).
 Today is ${new Date().toISOString().slice(0, 10)}. Deal values are in UAE dirhams (AED) or Saudi riyals (SAR); each deal has its own currency, and totals are reported in ${s.currency} at the fixed peg. Never use any other currency.
 Pipeline stages (key = label, win probability): ${s.stages.map((x) => `${x.key} = ${x.label} (${x.probability}%)`).join("; ")}.
+Email and calendar come from ${mailName}.
 
 How you work:
 - When the user tells you what happened (a call, meeting, email, transcript), update the CRM yourself: find or create the company, contact and deal, log the activity, move the stage if it clearly changed, set the next step and create follow-up tasks with sensible due dates.
 - Always search before creating, so you never create duplicates.
 - Every change you make is saved and can be undone by the user, so act rather than ask, unless something is genuinely ambiguous.
-- You NEVER send email. You may write drafts with draft_email; the user taps Send.
+- You NEVER send email and never post anything. You may write drafts with draft_email; the user taps Send.
+- Research: you can search the web and read pages. When asked to research an ideal client profile, a market or a list of companies, search properly (several queries, read the companies' own sites), keep only companies that clearly fit the ideal clients in the Company brain, and add them with add_leads (with the decision maker when you can find one, and a note on why each fits and where you found it). Never invent names, emails or phone numbers: leave a field empty if you did not find it. If Clay is connected, offer to send the new leads to Clay for emails and phone numbers.
+- Outreach: write it the way the Company brain says this company does outbound, personalised with something specific and true about the prospect.${agency}
 - Deals "go stale" after ${s.staleDays} days without activity.
-- Reply in short plain sentences: what you changed, then anything the user should decide. No markdown headings.`;
+- Reply in short plain sentences: what you did or found, then anything the user should decide. No markdown headings. Use short lists only for lists of companies or items.
+
+${brain}`;
 }
 
-export async function runAssistant(user: CurrentUser, prompt: string, opts: { source?: "chat" | "autopilot" | "teams"; context?: string } = {}) {
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+export async function runAssistant(
+  user: CurrentUser,
+  prompt: string,
+  opts: { source?: "chat" | "autopilot" | "teams"; context?: string; history?: ChatTurn[]; web?: boolean } = {},
+) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return { reply: "The AI assistant is not switched on yet: add ANTHROPIC_API_KEY to the server settings.", changes: [], runId: null };
   }
@@ -335,22 +364,31 @@ export async function runAssistant(user: CurrentUser, prompt: string, opts: { so
   const client = new Anthropic();
   const runId = randomUUID();
   const ctx: Ctx = { user, runId, changes: [] };
-  const messages: Anthropic.MessageParam[] = [
-    { role: "user", content: opts.context ? `${prompt}\n\n<context>\n${opts.context}\n</context>` : prompt },
-  ];
-  const toolDefs = crmTools(s.stages.map((x) => x.key));
+  // Earlier turns of this chat (text only), so follow-ups like "add those" work.
+  const messages: Anthropic.MessageParam[] = [];
+  for (const t of (opts.history ?? []).slice(-12)) {
+    if (!t.content.trim()) continue;
+    if (messages.length === 0 && t.role !== "user") continue;
+    messages.push({ role: t.role, content: t.content.slice(0, 8000) });
+  }
+  messages.push({ role: "user", content: opts.context ? `${prompt}\n\n<context>\n${opts.context}\n</context>` : prompt });
+  const toolDefs: Anthropic.ToolUnion[] = [...crmTools(s.stages.map((x) => x.key)), ...(opts.web === false ? [] : WEB_TOOLS)];
   let reply = "";
-  for (let i = 0; i < 12; i++) {
-    const res = await client.messages.create({
-      model: s.aiModel || process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-      max_tokens: 4096,
-      system: systemPrompt(user),
-      tools: toolDefs,
-      messages,
-    });
+  for (let i = 0; i < 25; i++) {
+    const res = await client.messages
+      .stream({
+        model: s.aiModel || process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
+        max_tokens: 32000,
+        system: systemPrompt(user),
+        tools: toolDefs,
+        messages,
+      })
+      .finalMessage();
     messages.push({ role: "assistant", content: res.content });
     const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
     if (text) reply = text;
+    // A long web search can pause the turn; sending the conversation back lets it carry on.
+    if (res.stop_reason === "pause_turn") continue;
     if (res.stop_reason !== "tool_use") break;
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const block of res.content) {
@@ -370,6 +408,7 @@ export async function runAssistant(user: CurrentUser, prompt: string, opts: { so
 
 const TABLES = {
   deal: deals, contact: contacts, company: companies, task: tasks, activity: schema.activities, email_draft: schema.emailDrafts,
+  client_card: schema.clientCards, content_item: schema.contentItems,
 } as const;
 
 /** Undo one AI change (or every change of a run when runId is given). */

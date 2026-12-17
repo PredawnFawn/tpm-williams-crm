@@ -53,7 +53,7 @@ export async function listDeals(u: CurrentUser, f: DealFilters = {}, opts: { ope
       conds.push(openCond(u), lt(deals.lastActivityAt, sql`now() - make_interval(days => ${s.staleDays})`));
       break;
     case "overdue":
-      conds.push(sql`exists (select 1 from tasks t where t.deal_id = ${deals.id} and t.done_at is null and t.due_at < now())`);
+      conds.push(sql`exists (select 1 from tasks t where t.deal_id = "deals"."id" and t.done_at is null and t.due_at < now())`);
       break;
     case "procurement":
       conds.push(eq(deals.inProcurement, true));
@@ -145,15 +145,15 @@ export async function listContacts(u: CurrentUser, f: { q?: string; company?: st
   }
   if (f.company) conds.push(eq(contacts.companyId, f.company));
   if (f.country) conds.push(eq(contacts.country, f.country));
-  if (f.quiet) conds.push(or(isNull(contacts.lastContactAt), lt(contacts.lastContactAt, sql`now() - interval '30 days'`)), sql`exists (select 1 from deals d where d.contact_id = ${contacts.id})`);
+  if (f.quiet) conds.push(or(isNull(contacts.lastContactAt), lt(contacts.lastContactAt, sql`now() - interval '30 days'`)), sql`exists (select 1 from deals d where d.contact_id = "contacts"."id")`);
   const openKeys = openStageKeys(settingsOf(u));
   return db
     .select({
       contact: contacts,
       companyName: companies.name,
-      openDeals: sql<number>`(select count(*)::int from deals d where d.contact_id = ${contacts.id} and d.stage in ${openKeys})`,
-      dealNextStep: sql<string | null>`(select d.next_step from deals d where d.contact_id = ${contacts.id} and d.stage in ${openKeys} order by d.last_activity_at desc limit 1)`,
-      dealNextDate: sql<string | null>`(select d.next_step_date::text from deals d where d.contact_id = ${contacts.id} and d.stage in ${openKeys} order by d.last_activity_at desc limit 1)`,
+      openDeals: sql<number>`(select count(*)::int from deals d where d.contact_id = "contacts"."id" and d.stage in ${openKeys})`,
+      dealNextStep: sql<string | null>`(select d.next_step from deals d where d.contact_id = "contacts"."id" and d.stage in ${openKeys} order by d.last_activity_at desc limit 1)`,
+      dealNextDate: sql<string | null>`(select d.next_step_date::text from deals d where d.contact_id = "contacts"."id" and d.stage in ${openKeys} order by d.last_activity_at desc limit 1)`,
     })
     .from(contacts)
     .leftJoin(companies, eq(contacts.companyId, companies.id))
@@ -166,7 +166,7 @@ export async function listCompanies(u: CurrentUser, q?: string) {
   return db
     .select({
       company: companies,
-      deals: sql<number>`(select count(*)::int from deals d where d.company_id = ${companies.id})`,
+      deals: sql<number>`(select count(*)::int from deals d where d.company_id = "companies"."id")`,
     })
     .from(companies)
     .where(and(eq(companies.orgId, u.orgId), q ? or(ilike(companies.name, `%${q}%`), ilike(companies.domain, `%${q}%`)) : undefined))

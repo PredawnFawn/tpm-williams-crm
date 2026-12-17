@@ -5,7 +5,8 @@ import { and, eq, ilike } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { visible } from "@/lib/scope";
-import { listOutlookContacts, meetingTranscript, uploadToOneDrive, getMail } from "@/lib/m365";
+import { listOutlookContacts, meetingTranscript, uploadToOneDrive } from "@/lib/m365";
+import { getMail } from "@/lib/mail";
 import { runAssistant } from "@/lib/ai";
 
 export async function uploadDealFile(_prev: unknown, f: FormData): Promise<{ ok?: boolean; error?: string }> {
@@ -40,7 +41,7 @@ export async function importTranscript(f: FormData) {
   revalidatePath(`/deals/${dealId}`);
 }
 
-/** "File client emails": match recent Outlook emails to CRM contacts and log them on their open deal. */
+/** "File client emails": match recent emails to CRM contacts and log them on their open deal. */
 export async function fileClientEmails(messages: { id: string; from: string; subject: string; receivedDateTime: string }[]) {
   const u = await requireUser();
   let filed = 0;
@@ -52,7 +53,8 @@ export async function fileClientEmails(messages: { id: string; from: string; sub
     const deal = await db.query.deals.findFirst({ where: and(eq(schema.deals.contactId, contact.id), eq(schema.deals.orgId, u.orgId)), orderBy: (d, { desc }) => desc(d.lastActivityAt) });
     let body = "";
     try {
-      body = (await getMail(u.id, m.id)).uniqueBody?.content ?? "";
+      const full = (await getMail(u.id, m.id)) as Awaited<ReturnType<typeof getMail>> & { uniqueBody?: { content: string } };
+      body = full.uniqueBody?.content ?? full.body.content.split(/\n(?:On .+ wrote:|-{2,} ?Original Message)/)[0];
     } catch {}
     const when = new Date(m.receivedDateTime);
     await db.insert(schema.activities).values({ orgId: u.orgId, userId: u.id, dealId: deal?.id ?? null, contactId: contact.id, type: "email", subject: m.subject, body: body.slice(0, 20000), externalId: m.id, occurredAt: when });

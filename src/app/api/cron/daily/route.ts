@@ -4,7 +4,10 @@ import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { syncOrganizationUsers } from "@/lib/org";
 import { withDefaults, openStageKeys } from "@/lib/settings";
-import { graph, postToTeams } from "@/lib/microsoft";
+import { postToTeams } from "@/lib/microsoft";
+import { sendMail } from "@/lib/mail";
+import { brand, isGoogle } from "@/lib/brand";
+import { agentsOf, contentAgent, followupAgent, morningBriefing, outboundSync } from "@/lib/agents";
 import { dataHealth, dealStats, staleDeals } from "@/lib/queries";
 import { runAssistant } from "@/lib/ai";
 import { isoDate, money, startOfWeek } from "@/lib/format";
@@ -40,10 +43,7 @@ export async function GET(req: Request) {
       if (!owner) continue;
       try {
         if (s.integrations.outlookMail) {
-          await graph(owner.id, "/me/sendMail", {
-            method: "POST",
-            body: JSON.stringify({ message: { subject: `Task due: ${t.title}`, body: { contentType: "Text", content: `${t.title}\n\nOpen your tasks: ${appUrl}/tasks` }, toRecipients: [{ emailAddress: { address: owner.email } }] }, saveToSentItems: false }),
-          });
+          await sendMail(owner.id, { to: owner.email, subject: `Task due: ${t.title}`, body: `${t.title}\n\nOpen your tasks: ${appUrl}/tasks` });
         }
         reminded++;
       } catch {
@@ -54,13 +54,25 @@ export async function GET(req: Request) {
     }
     r.taskReminders = reminded;
 
+    // Outbound sync every hour, so replies show up quickly.
+    const ag = agentsOf(org.settings);
+    if (ag.outboundSync) {
+      for (const u of users) {
+        try {
+          r[`outbound:${u.email}`] = await outboundSync(asUser(u));
+        } catch (e) {
+          r[`outbound:${u.email}`] = (e as Error).message;
+        }
+      }
+    }
+
     if (!force && new Date().getHours() !== s.autopilotHour) {
       report[org.name] = r;
       continue;
     }
 
     // 2. Keep accounts in step with Microsoft 365.
-    if (org.tenantId && org.adminConsentAt) {
+    if (!isGoogle && org.tenantId && org.adminConsentAt) {
       try {
         r.userSync = await syncOrganizationUsers(org.id, org.tenantId);
       } catch (e) {
@@ -152,8 +164,29 @@ export async function GET(req: Request) {
         `Won in the last 30 days: ${stats.won30.n} (${money(stats.won30.value, s.currency, true)})`,
         quietAll.length ? `Going stale: ${quietAll.map((d) => d.title).join(", ")}` : "No deals going stale.",
       ];
-      r.teamsDigest = await postToTeams(s.teamsWebhookUrl, "TPM Williams CRM · daily digest", lines.join("\n\n"), appUrl || undefined);
+      r.teamsDigest = await postToTeams(s.teamsWebhookUrl, `${brand.appName} · daily digest`, lines.join("\n\n"), appUrl || undefined);
     }
+    // 7. Agents (agency mode): outbound sync, follow-ups, weekly content, then the morning briefing.
+    const people = users.filter((u) => u.role !== "member" || brand.modules.clients);
+    for (const u of people) {
+      const cu = asUser(u);
+      const out: Record<string, unknown> = {};
+      if (process.env.ANTHROPIC_API_KEY) {
+        try {
+          if (ag.followups) out.followups = await followupAgent(asUser({ ...u, role: "member" }), ag.followupDays);
+          if (ag.content && u.role === "admin" && new Date().getDay() === ag.contentWeekday) out.content = await contentAgent(cu);
+        } catch (e) {
+          out.agentError = (e as Error).message;
+        }
+      }
+      try {
+        if (ag.briefing) out.briefing = await morningBriefing(cu);
+      } catch (e) {
+        out.briefing = (e as Error).message;
+      }
+      if (Object.keys(out).length) r[`agents:${u.email}`] = out;
+    }
+
     report[org.name] = r;
   }
   return NextResponse.json(report);

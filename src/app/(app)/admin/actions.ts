@@ -11,6 +11,7 @@ import { withDefaults } from "@/lib/settings";
 import { postToTeams } from "@/lib/microsoft";
 import type { OrgSettings } from "@/db/schema";
 import { isCurrency } from "@/lib/format";
+import { brand } from "@/lib/brand";
 
 const msg = (kind: "ok" | "error", text: string) => redirect(`/admin?${kind}=${encodeURIComponent(text)}`);
 
@@ -65,7 +66,7 @@ export async function inviteUser(f: FormData) {
   if (exists) msg("error", "That person is already in the CRM.");
   await db.insert(schema.users).values({ orgId: admin.orgId, email, name, role: (String(f.get("role")) as "member") || "member" });
   await audit(admin.orgId, admin.id, "user.added", email);
-  msg("ok", `${email} can now sign in with Microsoft.`);
+  msg("ok", `${email} can now sign in with ${brand.auth === "google" ? "Google" : "Microsoft"}.`);
 }
 
 export async function saveIntegrations(f: FormData) {
@@ -85,7 +86,7 @@ export async function saveIntegrations(f: FormData) {
 export async function testTeams() {
   const admin = await requireAdmin();
   const s = withDefaults(admin.org.settings);
-  const ok = await postToTeams(s.teamsWebhookUrl, "TPM Williams CRM is connected", `Test message sent by ${admin.name}. Daily digests and alerts will appear here.`, process.env.APP_URL);
+  const ok = await postToTeams(s.teamsWebhookUrl, `${brand.appName} is connected`, `Test message sent by ${admin.name}. Daily digests and alerts will appear here.`, process.env.APP_URL);
   msg(ok ? "ok" : "error", ok ? "Test message posted to Teams." : "Teams did not accept the message. Check the webhook link.");
 }
 
@@ -154,4 +155,42 @@ export async function revokeToken(id: string) {
   await db.delete(schema.apiTokens).where(and(eq(schema.apiTokens.id, id), user.role === "admin" ? eq(schema.apiTokens.orgId, user.orgId) : eq(schema.apiTokens.userId, user.id)));
   await audit(user.orgId, user.id, "token.revoked");
   revalidatePath("/admin");
+}
+
+/** Clay: where to send rows for enrichment, and a secret link Clay posts results back to. */
+export async function saveClay(f: FormData) {
+  const admin = await requireAdmin();
+  const s = withDefaults(admin.org.settings);
+  const url = String(f.get("clayWebhookUrl") || "").trim();
+  if (url && !/^https:\/\/[^\s]+$/.test(url)) msg("error", "The Clay webhook address should start with https://");
+  const clayInboundToken = s.clayInboundToken || randomBytes(24).toString("hex");
+  await saveSettings(admin.orgId, { clayWebhookUrl: url || undefined, clayInboundToken }, s);
+  await audit(admin.orgId, admin.id, "clay.saved", url ? "Clay connected" : "Clay webhook removed");
+  msg("ok", url ? "Clay is connected. Paste the return link into your Clay table (see the steps)." : "Clay webhook removed.");
+}
+
+export async function rotateClayToken() {
+  const admin = await requireAdmin();
+  const s = withDefaults(admin.org.settings);
+  await saveSettings(admin.orgId, { clayInboundToken: randomBytes(24).toString("hex") }, s);
+  await audit(admin.orgId, admin.id, "clay.token", "Clay return link replaced");
+  msg("ok", "New Clay return link created. Update it in your Clay table.");
+}
+
+export async function saveAgents(f: FormData) {
+  const admin = await requireAdmin();
+  const s = withDefaults(admin.org.settings);
+  const days = Math.min(30, Math.max(1, Number(f.get("followupDays")) || 4));
+  const weekday = Math.min(6, Math.max(0, Number(f.get("contentWeekday")) || 1));
+  const agents = {
+    outboundSync: f.get("outboundSync") === "on",
+    briefing: f.get("briefing") === "on",
+    followups: f.get("followups") === "on",
+    followupDays: days,
+    content: f.get("content") === "on",
+    contentWeekday: weekday,
+  };
+  await saveSettings(admin.orgId, { agents }, s);
+  await audit(admin.orgId, admin.id, "agents.saved", Object.entries(agents).map(([k, v]) => `${k}=${v}`).join(", "));
+  msg("ok", "Agents saved.");
 }

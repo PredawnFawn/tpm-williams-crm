@@ -26,7 +26,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Templates" subtitle={<>Emails and snippets for the moments that come up every week. Placeholders such as {"{{first_name}}"} fill in from the deal. Admins keep the team&apos;s library; you can keep your own.</>}>
         <Link href="/templates/edit" className="btn-primary"><Plus size={16} /> New template</Link>
       </PageHeader>
-      <AiActions actions={[{ label: "Write one with AI", prompt: "Suggest three email templates TPM Williams (cost consultancy and project management) would reuse most, based on my deals and recent emails. Show each with subject and body using placeholders like {{first_name}} and {{project}}. I will save the ones I like." }]} />
+      <AiActions actions={[{ label: "Write one with AI", prompt: "Suggest three email templates we would reuse most, based on the Company brain, my deals and recent emails. Show each with subject and body using placeholders like {{first_name}} and {{project}}. I will save the ones I like." }]} />
       <div className="my-5 flex flex-wrap gap-3">
         <Tabs active={tab} items={[{ key: "all", label: "All" }, { key: "team", label: "Team" }, { key: "yours", label: "Yours" }].map((x) => ({ ...x, href: `/templates?tab=${x.key}` }))} />
         <form className="flex-1"><input type="hidden" name="tab" value={tab} /><input name="q" defaultValue={q ?? ""} placeholder="Find a template" aria-label="Find a template" className="input" /></form>

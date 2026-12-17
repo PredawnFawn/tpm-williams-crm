@@ -32,6 +32,31 @@
   --color-teal-300: #0f766e;
 }
 
+/* Al Jindi Advisory: ink and brass instead of TPM Williams red. The rose/red utility shades used for
+   accents across the app are pointed at brass tones, so components stay the same for both brands. */
+[data-brand="aljindi"] {
+  --accent: #8a6a2b;
+  --accent-hover: #735723;
+  --accent-soft: #d6b46a;
+  --glow: rgba(214, 180, 106, 0.12);
+  --color-rose-300: #e0c588;
+  --color-rose-400: #d6b46a;
+  --color-rose-500: #b8913f;
+  --color-red-500: #8a6a2b;
+  --color-red-700: #5e471b;
+}
+[data-brand="aljindi"][data-theme="light"] {
+  --accent-soft: #8a6a2b;
+  --glow: rgba(138, 106, 43, 0.07);
+  --color-rose-300: #7a5a1e;
+  --color-rose-400: #8a6a2b;
+  --color-rose-500: #8a6a2b;
+}
+[data-brand="aljindi"] .orb {
+  background: radial-gradient(circle at 35% 35%, #fff7e6 0%, #d6b46a 38%, #5b6b8c 75%, #141a2e 100%);
+  box-shadow: 0 0 80px rgba(214, 180, 106, 0.35);
+}
+
 .only-light { display: none; }
 [data-theme="light"] .only-light { display: block; }
 [data-theme="light"] .only-dark { display: none; }
@@ -44,6 +69,7 @@
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft, #f0a3aa);
   --font-sans: var(--font-inter);
 }
 
