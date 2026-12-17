@@ -9,10 +9,12 @@ const worker = {
 
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
     const base = env.APP_URL || "https://crm.internal";
+    const headers = { authorization: `Bearer ${env.CRON_SECRET ?? ""}` };
+    // Apply any new database migrations first, so a fresh deploy sets itself up within the hour.
     ctx.waitUntil(
-      env.WORKER_SELF_REFERENCE.fetch(`${base}/api/cron/daily`, {
-        headers: { authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
-      }),
+      env.WORKER_SELF_REFERENCE.fetch(`${base}/api/setup?auto=1`, { method: "POST", headers })
+        .catch(() => undefined)
+        .then(() => env.WORKER_SELF_REFERENCE.fetch(`${base}/api/cron/daily`, { headers })),
     );
   },
 };

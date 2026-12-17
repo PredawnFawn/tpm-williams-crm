@@ -266,7 +266,7 @@ export async function runAgencyTool(user: CurrentUser, record: Recorder, name: s
       const rows = await db
         .select({
           id: schema.companies.id, name: schema.companies.name, status: schema.companies.clientStatus, domain: schema.companies.domain,
-          openCards: sql<number>`(select count(*)::int from client_cards c where c.company_id = ${schema.companies.id} and c.column <> 'done')`,
+          openCards: sql<number>`(select count(*)::int from client_cards c where c.company_id = "companies"."id" and c.column <> 'done')`,
         })
         .from(schema.companies)
         .where(and(eq(schema.companies.orgId, u.orgId), sql`${schema.companies.clientStatus} is not null`))

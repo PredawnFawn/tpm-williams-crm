@@ -28,7 +28,6 @@ export function Chat({ suggestions, firstName }: { suggestions: { label: string;
     try {
       const saved = sessionStorage.getItem(STORE);
       // Restoring the browser's saved chat once, after the first render, so server and client markup match.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (saved) setMsgs(JSON.parse(saved));
     } catch {}
   }, []);

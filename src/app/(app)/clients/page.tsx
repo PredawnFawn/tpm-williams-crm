@@ -16,10 +16,10 @@ export default async function ClientsPage() {
   const [clients, others] = await Promise.all([
     db.select({
       id: c.id, name: c.name, domain: c.domain, status: c.clientStatus,
-      open: sql<number>`(select count(*)::int from client_cards k where k.company_id = ${c.id} and k.column <> 'done')`,
-      late: sql<number>`(select count(*)::int from client_cards k where k.company_id = ${c.id} and k.column <> 'done' and k.due_date < ${today})`,
-      waiting: sql<number>`(select count(*)::int from client_cards k where k.company_id = ${c.id} and k.column = 'waiting')`,
-      next: sql<string | null>`(select k.title || ' · ' || coalesce(to_char(k.due_date, 'DD Mon'), 'no date') from client_cards k where k.company_id = ${c.id} and k.column <> 'done' order by k.due_date nulls last, k.position limit 1)`,
+      open: sql<number>`(select count(*)::int from client_cards k where k.company_id = "companies"."id" and k.column <> 'done')`,
+      late: sql<number>`(select count(*)::int from client_cards k where k.company_id = "companies"."id" and k.column <> 'done' and k.due_date < ${today})`,
+      waiting: sql<number>`(select count(*)::int from client_cards k where k.company_id = "companies"."id" and k.column = 'waiting')`,
+      next: sql<string | null>`(select k.title || ' · ' || coalesce(to_char(k.due_date, 'DD Mon'), 'no date') from client_cards k where k.company_id = "companies"."id" and k.column <> 'done' order by k.due_date nulls last, k.position limit 1)`,
     }).from(c).where(and(eq(c.orgId, user.orgId), isNotNull(c.clientStatus))).orderBy(sql`case ${c.clientStatus} when 'active' then 0 when 'paused' then 1 else 2 end`, asc(c.name)),
     db.select({ id: c.id, name: c.name }).from(c).where(and(eq(c.orgId, user.orgId), isNull(c.clientStatus))).orderBy(asc(c.name)).limit(500),
   ]);

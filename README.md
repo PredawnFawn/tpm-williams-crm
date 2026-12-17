@@ -103,6 +103,27 @@ The test site runs on Cloudflare Workers through the OpenNext adapter, with Post
   `seed=1` loads the fictional demo data, and only into an empty database.
 - `npm run cf:preview` runs the Workers build locally against a local Postgres (copy `.env` to `.dev.vars` first).
 
+## A second company on the same code (Al Jindi Advisory)
+
+One codebase serves several companies. `NEXT_PUBLIC_BRAND` (set at build time) picks the company:
+`tpm` (default: Microsoft 365, TPM Williams stages) or `aljindi` (Google Workspace sign-in, Gmail and
+Google Calendar, client boards, content with AI-made visuals, AI agents). Each company has its own
+Worker and its own database. Fixes and new features reach every company on the next deploy.
+
+Al Jindi Advisory test site: `wrangler.aljindi.jsonc` (Worker `al-jindi-advisory-test`).
+Workers Builds runs `npx opennextjs-cloudflare build --config wrangler.aljindi.jsonc` with the build
+variable `NEXT_PUBLIC_BRAND=aljindi`, then `npx wrangler deploy --config wrangler.aljindi.jsonc`.
+The hourly job applies migrations and, on an empty database, adds the starter clients.
+
+Google setup (once): in Google Cloud Console create a project, enable the Gmail API and the Google
+Calendar API, set the OAuth consent screen to Internal, and create an OAuth client of type Web
+application with the redirect URI `{APP_URL}/api/auth/callback`. Put its id and secret on the Worker
+as the secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `GOOGLE_WORKSPACE_DOMAIN` limits sign-in
+to that domain; `ADMIN_EMAILS` (comma-separated) are always admins.
+
+Clay: Admin, Clay section. Paste a Clay table's webhook URL so the CRM can send companies to Clay,
+and add the shown return link to an HTTP API column in Clay so the research comes back.
+
 ## Commands
 
 | Command | What it does |

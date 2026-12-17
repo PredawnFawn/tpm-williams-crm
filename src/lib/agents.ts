@@ -158,9 +158,9 @@ export async function followupAgent(user: CurrentUser, days: number) {
   if (!contacted) return 0;
   const quiet = await db.select({ id: schema.deals.id, title: schema.deals.title }).from(schema.deals)
     .where(and(eq(schema.deals.ownerId, user.id), eq(schema.deals.stage, contacted), lte(schema.deals.lastActivityAt, sql`now() - make_interval(days => ${days})`),
-      sql`not exists (select 1 from email_drafts d where d.deal_id = ${schema.deals.id} and d.status = 'draft')`,
-      sql`not exists (select 1 from tasks t where t.deal_id = ${schema.deals.id} and t.done_at is null)`,
-      sql`(select count(*) from activities a where a.deal_id = ${schema.deals.id} and a.type = 'email') < 4`))
+      sql`not exists (select 1 from email_drafts d where d.deal_id = "deals"."id" and d.status = 'draft')`,
+      sql`not exists (select 1 from tasks t where t.deal_id = "deals"."id" and t.done_at is null)`,
+      sql`(select count(*) from activities a where a.deal_id = "deals"."id" and a.type = 'email') < 4`))
     .limit(8);
   if (!quiet.length) return 0;
   const out = await runAssistant(user, `Follow-up agent. These prospects got an email from me ${days}+ days ago and have not replied: ${quiet.map((d) => `"${d.title}" (deal id ${d.id})`).join(", ")}. For each: read the deal and the emails already sent, then draft one short, polite follow-up in my outbound style (a new angle or one useful detail, no guilt-tripping, under 80 words) addressed to the same contact. Do not change stages. End with one line per prospect.`, { source: "autopilot", web: false });
