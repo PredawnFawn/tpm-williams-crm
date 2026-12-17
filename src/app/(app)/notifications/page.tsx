@@ -13,7 +13,7 @@ export default async function NotificationsPage() {
   const rows = await db.select().from(schema.notifications).where(eq(schema.notifications.userId, user.id)).orderBy(desc(schema.notifications.createdAt)).limit(100);
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Notifications" subtitle="What your AI did overnight, renewals coming up and the weekly data-health check.">
+      <PageHeader title="Notifications" subtitle="What your AI did overnight, payments due and overdue and the weekly data-health check.">
         {rows.some((r) => !r.readAt) && <form action={markAllRead}><button className="btn">Mark all read</button></form>}
       </PageHeader>
       <div className="card">

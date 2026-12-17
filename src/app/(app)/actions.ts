@@ -9,6 +9,7 @@ import { visible } from "@/lib/scope";
 import { withDefaults, stageLabel, stageProbability } from "@/lib/settings";
 import { graph } from "@/lib/microsoft";
 import { isCurrency, type Currency } from "@/lib/format";
+import { buildSchedule, draftReminder, parseSplit } from "@/lib/contracts";
 
 const { deals, contacts, companies, tasks } = schema;
 
@@ -250,26 +251,122 @@ export async function deleteTemplate(id: string) {
   revalidatePath("/templates");
 }
 
-export async function createSubscription(f: FormData) {
+export async function createContract(f: FormData) {
   const u = await requireUser();
-  await db.insert(schema.subscriptions).values({
+  const st = withDefaults(u.org.settings);
+  const dealId = s(f, "dealId");
+  const deal = dealId ? await db.query.deals.findFirst({ where: visible(u, deals.orgId, deals.ownerId, eq(deals.id, dealId)) }) : null;
+  const value = Number(s(f, "value") ?? deal?.value ?? 0);
+  const split = parseSplit(s(f, "split") ?? "100") ?? [100];
+  const firstDue = s(f, "firstDue") ?? new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const everyDays = Math.min(365, Math.max(1, Number(s(f, "everyDays")) || 30));
+  const [row] = await db.insert(schema.contracts).values({
     orgId: u.orgId,
-    ownerId: u.id,
-    name: s(f, "name") ?? "Subscription",
-    value: s(f, "value"),
-    currency: cur(f, withDefaults(u.org.settings).currency),
-    startDate: s(f, "startDate") ?? new Date().toISOString().slice(0, 10),
-    endDate: s(f, "endDate") ?? new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
-    dealId: s(f, "dealId"),
-    companyId: s(f, "companyId"),
-  });
-  revalidatePath("/renewals");
+    ownerId: deal?.ownerId ?? u.id,
+    dealId: deal?.id ?? null,
+    companyId: s(f, "companyId") ?? deal?.companyId ?? null,
+    contactId: s(f, "contactId") ?? deal?.contactId ?? null,
+    name: s(f, "name") ?? deal?.title ?? "Contract",
+    reference: s(f, "reference"),
+    value: value.toFixed(2),
+    currency: cur(f, deal?.currency ?? st.currency),
+    startDate: s(f, "startDate"),
+    endDate: s(f, "endDate"),
+    notes: s(f, "notes"),
+  }).returning();
+  if (value > 0) {
+    await db.insert(schema.payments).values(buildSchedule(value, split, firstDue, everyDays).map((p) => ({ ...p, orgId: u.orgId, contractId: row.id })));
+  }
+  revalidatePath("/", "layout");
+  redirect(`/contracts/${row.id}`);
 }
 
-export async function setSubscriptionStatus(id: string, status: "active" | "renewing" | "ended") {
+/** The contract if this person may see it. Every payment action goes through this check. */
+async function ownContract(u: Awaited<ReturnType<typeof requireUser>>, contractId: string) {
+  return db.query.contracts.findFirst({ where: visible(u, schema.contracts.orgId, schema.contracts.ownerId, eq(schema.contracts.id, contractId)) });
+}
+async function ownPayment(u: Awaited<ReturnType<typeof requireUser>>, paymentId: string) {
+  const p = await db.query.payments.findFirst({ where: and(eq(schema.payments.id, paymentId), eq(schema.payments.orgId, u.orgId)) });
+  return p && (await ownContract(u, p.contractId)) ? p : null;
+}
+
+export async function updateContract(f: FormData) {
   const u = await requireUser();
-  await db.update(schema.subscriptions).set({ status }).where(and(eq(schema.subscriptions.id, id), eq(schema.subscriptions.orgId, u.orgId)));
-  revalidatePath("/renewals");
+  const c = await ownContract(u, String(f.get("id")));
+  if (!c) return;
+  const status = s(f, "status");
+  await db.update(schema.contracts).set({
+    name: s(f, "name") ?? c.name,
+    reference: s(f, "reference"),
+    contactId: s(f, "contactId"),
+    startDate: s(f, "startDate"),
+    endDate: s(f, "endDate"),
+    notes: s(f, "notes"),
+    status: status === "completed" || status === "cancelled" || status === "active" ? status : c.status,
+  }).where(eq(schema.contracts.id, c.id));
+  revalidatePath("/", "layout");
+}
+
+export async function deleteContract(id: string) {
+  const u = await requireUser();
+  const c = await ownContract(u, id);
+  if (!c) return;
+  await db.delete(schema.contracts).where(eq(schema.contracts.id, c.id));
+  revalidatePath("/", "layout");
+  redirect("/contracts");
+}
+
+export async function addPayment(f: FormData) {
+  const u = await requireUser();
+  const c = await ownContract(u, String(f.get("contractId")));
+  const amount = Number(s(f, "amount"));
+  const dueDate = s(f, "dueDate");
+  if (!c || !(amount > 0) || !dueDate) return;
+  await db.insert(schema.payments).values({ orgId: u.orgId, contractId: c.id, label: s(f, "label") ?? "Payment", amount: amount.toFixed(2), dueDate });
+  revalidatePath("/", "layout");
+}
+
+export async function markInvoiced(f: FormData) {
+  const u = await requireUser();
+  const p = await ownPayment(u, String(f.get("id")));
+  if (!p) return;
+  await db.update(schema.payments).set({ status: "invoiced", invoicedAt: new Date(), invoiceNumber: s(f, "invoiceNumber") ?? p.invoiceNumber }).where(eq(schema.payments.id, p.id));
+  revalidatePath("/", "layout");
+}
+
+export async function markPaid(id: string) {
+  const u = await requireUser();
+  const p = await ownPayment(u, id);
+  if (!p) return;
+  await db.update(schema.payments).set({ status: "paid", paidAt: new Date() }).where(eq(schema.payments.id, p.id));
+  revalidatePath("/", "layout");
+}
+
+/** Undo "paid" or "invoiced" when it was pressed by mistake. */
+export async function reopenPayment(id: string) {
+  const u = await requireUser();
+  const p = await ownPayment(u, id);
+  if (!p) return;
+  await db.update(schema.payments).set(p.status === "paid" ? { status: p.invoicedAt ? "invoiced" : "upcoming", paidAt: null } : { status: "upcoming", invoicedAt: null }).where(eq(schema.payments.id, p.id));
+  revalidatePath("/", "layout");
+}
+
+export async function deletePayment(id: string) {
+  const u = await requireUser();
+  const p = await ownPayment(u, id);
+  if (!p) return;
+  await db.delete(schema.payments).where(eq(schema.payments.id, p.id));
+  revalidatePath("/", "layout");
+}
+
+/** Draft a reminder to the client for one payment. It waits in the inbox drafts for a tap on Send. */
+export async function draftPaymentReminder(id: string) {
+  const u = await requireUser();
+  const p = await ownPayment(u, id);
+  if (!p) return;
+  const r = await draftReminder(u.orgId, u.org.name, p.id, u, "user");
+  revalidatePath("/", "layout");
+  redirect(r ? "/inbox?folder=drafts" : `/contracts/${p.contractId}?note=no-contact`);
 }
 
 export async function markAllRead() {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Sparkles, Search, Home, Columns3, List, Users, Building2, Mail, CheckSquare,
-  RefreshCw, FileText, TrendingUp, BarChart3, Bell, Shield, LogOut,
+  Banknote, FileText, TrendingUp, BarChart3, Bell, Shield, LogOut,
 } from "lucide-react";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -20,7 +20,7 @@ const groups = [
     { href: "/tasks", label: "Tasks", icon: CheckSquare },
   ],
   [
-    { href: "/renewals", label: "Renewals", icon: RefreshCw },
+    { href: "/contracts", label: "Contracts & payments", icon: Banknote },
     { href: "/templates", label: "Templates", icon: FileText },
     { href: "/forecast", label: "Forecast", icon: TrendingUp },
     { href: "/reports", label: "Reports", icon: BarChart3 },

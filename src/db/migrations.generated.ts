@@ -74,5 +74,24 @@ export const MIGRATIONS: { tag: string; when: number; hash: string; statements: 
       "ALTER TABLE \"deals\" ADD COLUMN \"currency\" text DEFAULT 'AED' NOT NULL;",
       "ALTER TABLE \"subscriptions\" ADD COLUMN \"currency\" text DEFAULT 'AED' NOT NULL;"
     ]
+  },
+  {
+    "tag": "0002_loose_whizzer",
+    "when": 1797525308999,
+    "hash": "1ea7b32de3bc820d02bd9827329df6f59f4327e36e032849281c568bc682c360",
+    "statements": [
+      "CREATE TABLE \"contracts\" (\n\t\"id\" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t\"org_id\" uuid NOT NULL,\n\t\"owner_id\" uuid,\n\t\"deal_id\" uuid,\n\t\"company_id\" uuid,\n\t\"contact_id\" uuid,\n\t\"name\" text NOT NULL,\n\t\"reference\" text,\n\t\"value\" numeric(14, 2) NOT NULL,\n\t\"currency\" text DEFAULT 'AED' NOT NULL,\n\t\"start_date\" date,\n\t\"end_date\" date,\n\t\"status\" text DEFAULT 'active' NOT NULL,\n\t\"notes\" text,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+      "CREATE TABLE \"payments\" (\n\t\"id\" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t\"org_id\" uuid NOT NULL,\n\t\"contract_id\" uuid NOT NULL,\n\t\"label\" text NOT NULL,\n\t\"amount\" numeric(14, 2) NOT NULL,\n\t\"due_date\" date NOT NULL,\n\t\"status\" text DEFAULT 'upcoming' NOT NULL,\n\t\"invoice_number\" text,\n\t\"invoiced_at\" timestamp with time zone,\n\t\"paid_at\" timestamp with time zone,\n\t\"reminder_count\" integer DEFAULT 0 NOT NULL,\n\t\"last_reminder_at\" timestamp with time zone,\n\t\"notified_at\" timestamp with time zone,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+      "DROP TABLE \"subscriptions\" CASCADE;",
+      "ALTER TABLE \"contracts\" ADD CONSTRAINT \"contracts_org_id_organizations_id_fk\" FOREIGN KEY (\"org_id\") REFERENCES \"public\".\"organizations\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"contracts\" ADD CONSTRAINT \"contracts_owner_id_users_id_fk\" FOREIGN KEY (\"owner_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"contracts\" ADD CONSTRAINT \"contracts_deal_id_deals_id_fk\" FOREIGN KEY (\"deal_id\") REFERENCES \"public\".\"deals\"(\"id\") ON DELETE set null ON UPDATE no action;",
+      "ALTER TABLE \"contracts\" ADD CONSTRAINT \"contracts_company_id_companies_id_fk\" FOREIGN KEY (\"company_id\") REFERENCES \"public\".\"companies\"(\"id\") ON DELETE set null ON UPDATE no action;",
+      "ALTER TABLE \"contracts\" ADD CONSTRAINT \"contracts_contact_id_contacts_id_fk\" FOREIGN KEY (\"contact_id\") REFERENCES \"public\".\"contacts\"(\"id\") ON DELETE set null ON UPDATE no action;",
+      "ALTER TABLE \"payments\" ADD CONSTRAINT \"payments_org_id_organizations_id_fk\" FOREIGN KEY (\"org_id\") REFERENCES \"public\".\"organizations\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"payments\" ADD CONSTRAINT \"payments_contract_id_contracts_id_fk\" FOREIGN KEY (\"contract_id\") REFERENCES \"public\".\"contracts\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE INDEX \"payments_contract_idx\" ON \"payments\" USING btree (\"contract_id\");",
+      "CREATE INDEX \"payments_due_idx\" ON \"payments\" USING btree (\"due_date\");"
+    ]
   }
 ];

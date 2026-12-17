@@ -35,6 +35,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
     s.integrations.teams ? recentTeamsMeetings(user.id).catch(() => null) : Promise.resolve(null),
   ]);
   const idx = s.stages.findIndex((x) => x.key === deal.stage);
+  const contract = s.stages[idx]?.kind === "won" ? await db.query.contracts.findFirst({ where: eq(schema.contracts.dealId, id) }) : undefined;
   const quiet = daysSince(deal.lastActivityAt) ?? 0;
 
   return (
@@ -59,6 +60,16 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
           { label: "Set next step and tasks", prompt: `Look at the history of the deal "${deal.title}" (id ${deal.id}) and set a clear next step with a date, plus follow-up tasks.` },
         ]}
       />
+
+      {s.stages[idx]?.kind === "won" && (
+        <p className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
+          {contract ? (
+            <>This deal has a contract. <Link href={`/contracts/${contract.id}`} className="font-medium text-rose-300 hover:underline">See its payments</Link></>
+          ) : (
+            <>This deal is won. Set up its contract and payment split so the CRM can track what is due. <Link href={`/contracts/new?dealId=${deal.id}`} className="btn-primary">Create the contract</Link></>
+          )}
+        </p>
+      )}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_420px]">
         <div className="space-y-6">

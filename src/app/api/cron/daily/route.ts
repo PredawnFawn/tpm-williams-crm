@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasBearer } from "@/lib/bearer";
-import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { syncOrganizationUsers } from "@/lib/org";
 import { withDefaults, openStageKeys } from "@/lib/settings";
@@ -8,6 +8,7 @@ import { graph, postToTeams } from "@/lib/microsoft";
 import { dataHealth, dealStats, staleDeals } from "@/lib/queries";
 import { runAssistant } from "@/lib/ai";
 import { isoDate, money, startOfWeek } from "@/lib/format";
+import { daysLate, draftReminder } from "@/lib/contracts";
 import type { CurrentUser } from "@/lib/session";
 
 export const maxDuration = 300;
@@ -16,7 +17,7 @@ export const maxDuration = 300;
  * Daily job. Call it once an hour from a scheduler (Azure Logic App, cron, Cloudflare/Vercel cron):
  *   curl -H "Authorization: Bearer $CRON_SECRET" $APP_URL/api/cron/daily
  * Hourly: task reminders by Outlook email. At the organization's autopilot hour: account sync,
- * renewal flags, weekly forecast snapshot and data-health note, AI autopilot, Teams digest.
+ * payment flags and reminder drafts, weekly forecast snapshot and data-health note, AI autopilot, Teams digest.
  */
 export async function GET(req: Request) {
   if (!hasBearer(req, process.env.CRON_SECRET)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -67,14 +68,39 @@ export async function GET(req: Request) {
       }
     }
 
-    // 3. Flag contracts ending within 60 days.
-    const ending = await db.select().from(schema.subscriptions).where(and(eq(schema.subscriptions.orgId, org.id), isNull(schema.subscriptions.flaggedAt), sql`${schema.subscriptions.status} <> 'ended'`, lte(schema.subscriptions.endDate, sql`current_date + 60`), gte(schema.subscriptions.endDate, sql`current_date`)));
-    for (const sub of ending) {
-      const owner = sub.ownerId ?? users.find((u) => u.role === "admin")?.id;
-      if (owner) await db.insert(schema.notifications).values({ orgId: org.id, userId: owner, title: `Renewal coming up: ${sub.name}`, body: `Ends ${sub.endDate}. Start the renewal conversation.`, link: "/renewals" });
-      await db.update(schema.subscriptions).set({ flaggedAt: new Date() }).where(eq(schema.subscriptions.id, sub.id));
+    // 3. Payments: tell the owner what falls due in the next 3 days, and for late ones
+    //    draft a reminder to the client (at most three, a week apart). Nothing is sent.
+    const { payments, contracts } = schema;
+    const open = await db.select({ payment: payments, contract: contracts }).from(payments).innerJoin(contracts, eq(payments.contractId, contracts.id))
+      .where(and(eq(payments.orgId, org.id), eq(contracts.status, "active"), sql`${payments.status} <> 'paid'`, lte(payments.dueDate, sql`current_date + 3`)));
+    let dueSoon = 0, chased = 0;
+    for (const { payment: p, contract: c } of open) {
+      const owner = users.find((u) => u.id === c.ownerId) ?? users.find((u) => u.role === "admin");
+      if (!owner) continue;
+      const late = daysLate(p);
+      const amount = money(p.amount, c.currency);
+      const link = `/contracts/${c.id}`;
+      if (late <= 0) {
+        if (p.notifiedAt) continue;
+        await db.insert(schema.notifications).values({ orgId: org.id, userId: owner.id, title: `Payment due ${late === 0 ? "today" : `in ${-late} day${late === -1 ? "" : "s"}`}: ${c.name}`, body: `${p.label}, ${amount}.${p.status === "upcoming" ? " It has not been invoiced yet." : ""}`, link });
+        await db.update(payments).set({ notifiedAt: new Date() }).where(eq(payments.id, p.id));
+        dueSoon++;
+        continue;
+      }
+      const weekAgo = Date.now() - 7 * 86400000;
+      if (p.reminderCount >= 3 || (p.lastReminderAt && p.lastReminderAt.getTime() > weekAgo)) continue;
+      const drafted = await draftReminder(org.id, org.name, p.id, owner, "ai");
+      const toldSinceLate = p.notifiedAt && p.notifiedAt.getTime() > new Date(`${p.dueDate}T23:59:59Z`).getTime();
+      if (drafted) {
+        await db.insert(schema.notifications).values({ orgId: org.id, userId: owner.id, title: `Payment ${late} days late: ${c.name}`, body: `${p.label}, ${amount}. A reminder to ${drafted.to} is drafted and waiting for your tap.`, link: "/inbox?folder=drafts" });
+        chased++;
+      } else if (!toldSinceLate) {
+        await db.insert(schema.notifications).values({ orgId: org.id, userId: owner.id, title: `Payment ${late} days late: ${c.name}`, body: `${p.label}, ${amount}. No reminder was drafted because the contract has no client contact with an email.`, link });
+      }
+      await db.update(payments).set({ notifiedAt: new Date() }).where(eq(payments.id, p.id));
     }
-    r.renewalsFlagged = ending.length;
+    r.paymentsDueSoon = dueSoon;
+    r.paymentRemindersDrafted = chased;
 
     // 4. Weekly forecast snapshot (whole organization) and data-health note.
     const viewer = users.find((u) => u.role === "admin") ?? users[0];

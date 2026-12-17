@@ -163,21 +163,49 @@ export const tasks = pgTable("tasks", {
   createdAt: createdAt(),
 });
 
-export const subscriptions = pgTable("subscriptions", {
+/** A signed engagement: what the client agreed to pay, usually created when a deal is won. */
+export const contracts = pgTable("contracts", {
   id: id(),
   orgId: uuid("org_id").notNull().references(() => organizations.id),
+  ownerId: uuid("owner_id").references(() => users.id),
   dealId: uuid("deal_id").references(() => deals.id, { onDelete: "set null" }),
   companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
-  ownerId: uuid("owner_id").references(() => users.id),
+  /** Who payment reminders go to (usually the client's accounts or project contact). */
+  contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
   name: text("name").notNull(),
-  value: numeric("value", { precision: 14, scale: 2 }),
+  reference: text("reference"),
+  value: numeric("value", { precision: 14, scale: 2 }).notNull(),
   currency: text("currency").$type<"AED" | "SAR">().notNull().default("AED"),
-  startDate: date("start_date").notNull(),
-  endDate: date("end_date").notNull(),
-  status: text("status").$type<"active" | "renewing" | "ended">().notNull().default("active"),
-  flaggedAt: timestamp("flagged_at", { withTimezone: true }),
+  startDate: date("start_date"),
+  endDate: date("end_date"),
+  status: text("status").$type<"active" | "completed" | "cancelled">().notNull().default("active"),
+  notes: text("notes"),
   createdAt: createdAt(),
 });
+
+/** One instalment of a contract's payment split. "Overdue" is not stored: it is unpaid and past its due date. */
+export const payments = pgTable(
+  "payments",
+  {
+    id: id(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id),
+    contractId: uuid("contract_id").notNull().references(() => contracts.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    dueDate: date("due_date").notNull(),
+    status: text("status").$type<"upcoming" | "invoiced" | "paid">().notNull().default("upcoming"),
+    invoiceNumber: text("invoice_number"),
+    invoicedAt: timestamp("invoiced_at", { withTimezone: true }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    /** Reminder emails drafted for the client so far, and when the last one was drafted. */
+    reminderCount: integer("reminder_count").notNull().default(0),
+    lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
+    /** When the owner was last told this payment is coming up or late. */
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("payments_contract_idx").on(t.contractId), index("payments_due_idx").on(t.dueDate)],
+);
 
 export const templates = pgTable("templates", {
   id: id(),
@@ -282,3 +310,5 @@ export type Contact = typeof contacts.$inferSelect;
 export type Company = typeof companies.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Organization = typeof organizations.$inferSelect;
+export type Contract = typeof contracts.$inferSelect;
+export type Payment = typeof payments.$inferSelect;

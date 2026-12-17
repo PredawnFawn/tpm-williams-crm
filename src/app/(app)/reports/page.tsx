@@ -4,7 +4,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { dataHealth, dealValueIn, settingsOf } from "@/lib/queries";
 import { visible } from "@/lib/scope";
-import { money } from "@/lib/format";
+import { money, SAR_TO_AED } from "@/lib/format";
 import { PageHeader, Stat } from "@/components/ui";
 import { AiActions, AiButton } from "@/components/ai";
 import { FilterBar } from "@/components/deal-filters";
@@ -32,6 +32,25 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     db.select({ hours: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${d.firstResponseAt} - ${d.createdAt})) / 3600.0)::float`, answered: sql<number>`count(${d.firstResponseAt})::int`, total: sql<number>`count(*)::int` }).from(d)
       .where(visible(user, d.orgId, d.ownerId, gte(d.createdAt, sql`now() - make_interval(days => ${days})`))),
   ]);
+  // Who pays late: unpaid-and-overdue money per client, plus how late their paid invoices were on average.
+  const pay = schema.payments, con = schema.contracts;
+  const amountInBase = sql`(${pay.amount} * case when ${con.currency} = ${s.currency} then 1 when ${con.currency} = 'SAR' then ${SAR_TO_AED}::numeric else ${1 / SAR_TO_AED}::numeric end)`;
+  const latePayers = await db
+    .select({
+      companyId: con.companyId,
+      client: sql<string>`coalesce(${schema.companies.name}, 'No client set')`,
+      overdue: sql<number>`coalesce(sum(${amountInBase}) filter (where ${pay.status} <> 'paid' and ${pay.dueDate} < current_date), 0)::float`,
+      overdueCount: sql<number>`count(*) filter (where ${pay.status} <> 'paid' and ${pay.dueDate} < current_date)::int`,
+      oldest: sql<number>`coalesce(max(current_date - ${pay.dueDate}) filter (where ${pay.status} <> 'paid' and ${pay.dueDate} < current_date), 0)::int`,
+      avgLate: sql<number | null>`avg(greatest(0, ${pay.paidAt}::date - ${pay.dueDate})) filter (where ${pay.status} = 'paid')::float`,
+      paidCount: sql<number>`count(*) filter (where ${pay.status} = 'paid')::int`,
+    })
+    .from(pay)
+    .innerJoin(con, eq(pay.contractId, con.id))
+    .leftJoin(schema.companies, eq(con.companyId, schema.companies.id))
+    .where(visible(user, con.orgId, con.ownerId, sql`${con.status} <> 'cancelled'`))
+    .groupBy(con.companyId, schema.companies.name)
+    .orderBy(sql`3 desc`, sql`6 desc nulls last`);
   const won = closed.find((c) => c.stage === wonKey) ?? { n: 0, value: 0 };
   const lost = closed.find((c) => c.stage === lostKey) ?? { n: 0, value: 0 };
   const winRate = won.n + lost.n ? Math.round((won.n / (won.n + lost.n)) * 100) : null;
@@ -128,6 +147,26 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </table>
         </section>
       </div>
+
+      <h2 className="mb-3 mt-8 text-xl font-semibold">Who pays late <span className="text-base font-normal text-muted">all contracts, in {s.currency}</span></h2>
+      <section className="card overflow-x-auto p-5">
+        {latePayers.length === 0 ? <p className="text-sm text-muted">No contracts yet. Add them under Contracts &amp; payments.</p> : (
+          <table className="w-full min-w-[560px] text-sm">
+            <thead><tr className="text-left text-muted"><th className="py-1 font-medium">Client</th><th className="font-medium">Overdue now</th><th className="font-medium">Late payments</th><th className="font-medium">Oldest</th><th className="text-right font-medium">Usually pays</th></tr></thead>
+            <tbody>
+              {latePayers.map((x) => (
+                <tr key={x.companyId ?? "none"} className="border-t border-border">
+                  <td className="py-2">{x.companyId ? <Link href={`/companies/${x.companyId}`} className="text-rose-300 hover:underline">{x.client}</Link> : x.client}</td>
+                  <td className={x.overdue ? "font-medium text-rose-300" : ""}>{x.overdue ? m(x.overdue) : "—"}</td>
+                  <td>{x.overdueCount || "—"}</td>
+                  <td>{x.oldest ? `${x.oldest} days` : "—"}</td>
+                  <td className="text-right">{x.paidCount === 0 || x.avgLate === null ? "No history yet" : x.avgLate < 0.5 ? "On time" : `${Math.round(x.avgLate)} days late`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </>
   );
 }

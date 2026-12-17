@@ -15,6 +15,13 @@
       "when": 1797522460609,
       "tag": "0001_square_infant_terrible",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797525308999,
+      "tag": "0002_loose_whizzer",
+      "breakpoints": true
     }
   ]
 }

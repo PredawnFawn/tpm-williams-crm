@@ -7,6 +7,7 @@ import type { CurrentUser } from "./session";
 import { visible } from "./scope";
 import { withDefaults, stageLabel, stageProbability, openStageKeys } from "./settings";
 import { fullName } from "./format";
+import { daysLate, draftReminder, paymentState } from "./contracts";
 import { dealValueIn } from "./queries";
 
 type Ctx = { user: CurrentUser; runId: string; changes: ChangeSummary[] };
@@ -62,6 +63,16 @@ export function crmTools(stageKeys: string[]): Anthropic.Tool[] {
       name: "search_crm",
       description: "Find deals, contacts, companies or open tasks by name, email, domain or words. Returns ids you can use in other tools.",
       input_schema: { type: "object", properties: { query: str, kind: { type: "string", enum: ["all", "deals", "contacts", "companies", "tasks"] } }, required: ["query"] },
+    },
+    {
+      name: "list_payments",
+      description: "Contract payments (instalments clients owe). filter: overdue | due_soon (next N days, default 30) | unpaid | all. Returns each payment with its contract, client, amount, currency, due date, days late and reminders already drafted.",
+      input_schema: { type: "object", properties: { filter: { type: "string", enum: ["overdue", "due_soon", "unpaid", "all"] }, days: { type: "integer" }, contractId: str }, required: ["filter"] },
+    },
+    {
+      name: "draft_payment_reminder",
+      description: "Draft a payment reminder email to the client contact of a contract for one unpaid payment. The wording gets firmer with each reminder already sent. The draft waits for the user to review and send; nothing is sent.",
+      input_schema: { type: "object", properties: { paymentId: str }, required: ["paymentId"] },
     },
     {
       name: "list_deals",
@@ -244,6 +255,35 @@ async function run(ctx: Ctx, name: string, input: Record<string, unknown>): Prom
       }).returning();
       await record(ctx, "email_draft", row.id, "create", null, row, `Drafted email to ${row.to}: ${row.subject} (waiting for your tap)`);
       return { id: row.id, status: "draft — the user must review and tap Send" };
+    }
+    case "list_payments": {
+      const { payments, contracts } = schema;
+      const filter = String(input.filter);
+      const days = Number(input.days) || 30;
+      const conds = [
+        input.contractId ? eq(contracts.id, String(input.contractId)) : undefined,
+        filter === "all" ? undefined : sql`${payments.status} <> 'paid'`,
+        filter === "overdue" ? sql`${payments.dueDate} < current_date` : undefined,
+        filter === "due_soon" ? sql`${payments.dueDate} between current_date and current_date + ${days}::int` : undefined,
+      ];
+      const rows = await db.select({ payment: payments, contract: contracts, client: companies.name }).from(payments)
+        .innerJoin(contracts, eq(payments.contractId, contracts.id)).leftJoin(companies, eq(contracts.companyId, companies.id))
+        .where(visible(u, contracts.orgId, contracts.ownerId, sql`${contracts.status} <> 'cancelled'`, ...conds)).orderBy(payments.dueDate).limit(100);
+      return rows.map(({ payment: p, contract: c, client }) => ({
+        paymentId: p.id, contractId: c.id, contract: c.name, client, label: p.label, amount: Number(p.amount), currency: c.currency,
+        dueDate: p.dueDate, status: paymentState(p), daysLate: Math.max(0, daysLate(p)), invoiceNumber: p.invoiceNumber,
+        remindersDrafted: p.reminderCount, lastReminderAt: p.lastReminderAt,
+      }));
+    }
+    case "draft_payment_reminder": {
+      const { payments, contracts } = schema;
+      const [own] = await db.select({ id: payments.id }).from(payments).innerJoin(contracts, eq(payments.contractId, contracts.id))
+        .where(visible(u, contracts.orgId, contracts.ownerId, eq(payments.id, String(input.paymentId))));
+      if (!own) return { error: "Payment not found" };
+      const r = await draftReminder(u.orgId, u.org.name, own.id, u, "ai");
+      if (!r) return { error: "No reminder drafted: the payment is already paid, or the contract has no client contact with an email address." };
+      await record(ctx, "email_draft", r.draft.id, "create", null, r.draft, `Drafted payment reminder to ${r.draft.to}: ${r.draft.subject} (waiting for your tap)`);
+      return { id: r.draft.id, to: r.draft.to, subject: r.draft.subject, status: "draft — the user must review and tap Send" };
     }
     case "pipeline_summary":
       return pipelineSummary(u);

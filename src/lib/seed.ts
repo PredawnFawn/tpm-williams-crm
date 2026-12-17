@@ -18,7 +18,7 @@ export async function seedDemo(adminEmail: string, opts: { clear?: boolean } = {
   if (!user) [user] = await db.insert(schema.users).values({ orgId: org.id, email, name: "Super admin", role: "admin" }).returning();
 
   if (opts.clear) {
-    for (const t of [schema.aiChanges, schema.aiRuns, schema.emailDrafts, schema.activities, schema.tasks, schema.subscriptions, schema.forecastSnapshots, schema.notifications, schema.deals, schema.contacts, schema.companies, schema.templates]) {
+    for (const t of [schema.aiChanges, schema.aiRuns, schema.emailDrafts, schema.activities, schema.tasks, schema.payments, schema.contracts, schema.forecastSnapshots, schema.notifications, schema.deals, schema.contacts, schema.companies, schema.templates]) {
       await db.delete(t).where(eq(t.orgId, org.id));
     }
     return "Demo data cleared.";
@@ -80,9 +80,17 @@ export async function seedDemo(adminEmail: string, opts: { clear?: boolean } = {
     { ...base, title: "Update capability statement", kind: "todo", dueAt: null },
   ]);
 
-  await db.insert(schema.subscriptions).values([
-    { ...base, dealId: deals[6].id, companyId: nr.id, name: "Northline framework · cost consultancy", value: "310000", startDate: inDays(-320), endDate: inDays(45) },
-    { ...base, dealId: deals[7].id, companyId: ch.id, name: "Cedar retained advisory", value: "48000", currency: "SAR" as const, startDate: inDays(-75), endDate: inDays(290) },
+  // Two live contracts from the won deals: one paying on time, one with a late instalment.
+  const [northline, cedar] = await db.insert(schema.contracts).values([
+    { ...base, dealId: deals[6].id, companyId: nr.id, contactId: omar.id, name: "Northline station upgrade · cost consultancy", reference: "NRA-PO-2291", value: "310000", startDate: inDays(-50), endDate: inDays(200) },
+    { ...base, dealId: deals[7].id, companyId: ch.id, contactId: sofia.id, name: "Cedar city hotel · due diligence", reference: "CHG-0417", value: "48000", currency: "SAR" as const, startDate: inDays(-75), endDate: inDays(15) },
+  ]).returning();
+  await db.insert(schema.payments).values([
+    { orgId: org.id, contractId: northline.id, label: "Payment 1 of 3 (30%) · appointment", amount: "93000", dueDate: inDays(-20), status: "paid" as const, invoiceNumber: "INV-1041", invoicedAt: ago(48), paidAt: ago(17) },
+    { orgId: org.id, contractId: northline.id, label: "Payment 2 of 3 (40%) · cost plan issued", amount: "124000", dueDate: inDays(12), status: "invoiced" as const, invoiceNumber: "INV-1058", invoicedAt: ago(18) },
+    { orgId: org.id, contractId: northline.id, label: "Payment 3 of 3 (30%) · final report", amount: "93000", dueDate: inDays(75) },
+    { orgId: org.id, contractId: cedar.id, label: "Payment 1 of 2 (50%) · appointment", amount: "24000", dueDate: inDays(-45), status: "paid" as const, invoiceNumber: "INV-1029", invoicedAt: ago(73), paidAt: ago(40) },
+    { orgId: org.id, contractId: cedar.id, label: "Payment 2 of 2 (50%) · report issued", amount: "24000", dueDate: inDays(-16), status: "invoiced" as const, invoiceNumber: "INV-1052", invoicedAt: ago(46), reminderCount: 1, lastReminderAt: ago(9) },
   ]);
 
   await db.insert(schema.templates).values([
