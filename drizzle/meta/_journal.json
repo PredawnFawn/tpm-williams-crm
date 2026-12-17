@@ -22,6 +22,13 @@
       "when": 1797525308999,
       "tag": "0002_loose_whizzer",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797525911574,
+      "tag": "0003_agency_mode",
+      "breakpoints": true
     }
   ]
 }

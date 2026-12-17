@@ -84,8 +84,8 @@ export function AiBar({ variant = "bar" }: { variant?: "bar" | "hero" }) {
     }
   }
 
-  // The home page has its own large box; the floating bar stays out of the way there.
-  const inactive = variant === "bar" && pathname === "/";
+  // Home and Assistant have their own large box; the floating bar stays out of the way there.
+  const inactive = variant === "bar" && (pathname === "/" || pathname === "/assistant");
 
   useEffect(() => {
     if (inactive) return;

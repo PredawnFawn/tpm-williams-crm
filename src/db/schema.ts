@@ -30,6 +30,21 @@ export type OrgSettings = {
   };
   teamsWebhookUrl?: string;
   staleDays: number;
+  /** The Company brain: what the AI knows about this company (offer, ideal clients, tone, outbound). */
+  profile?: import("@/lib/brand").CompanyProfile;
+  /** Clay: rows are pushed to this table webhook; Clay posts enriched rows back with clayInboundToken. */
+  clayWebhookUrl?: string;
+  clayInboundToken?: string;
+  /** Which AI agents run each morning (agency mode). */
+  agents?: {
+    outboundSync: boolean;
+    briefing: boolean;
+    followups: boolean;
+    followupDays: number;
+    content: boolean;
+    /** 0 = Sunday … 6 = Saturday */
+    contentWeekday: number;
+  };
 };
 
 export const organizations = pgTable("organizations", {
@@ -80,6 +95,9 @@ export const companies = pgTable("companies", {
   industry: text("industry"),
   companyType: text("company_type"),
   notes: text("notes"),
+  /** Agency mode: set when the company is (or was) a client we deliver work for. */
+  clientStatus: text("client_status").$type<"active" | "paused" | "former">(),
+  linkedin: text("linkedin"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -97,6 +115,8 @@ export const contacts = pgTable(
     email: text("email"),
     phone: text("phone"),
     country: text("country"),
+    linkedin: text("linkedin"),
+    source: text("source"),
     lastContactAt: timestamp("last_contact_at", { withTimezone: true }),
     nextStep: text("next_step"),
     nextStepDate: date("next_step_date"),
@@ -253,7 +273,7 @@ export const aiChanges = pgTable("ai_changes", {
   orgId: uuid("org_id").notNull().references(() => organizations.id),
   userId: uuid("user_id").references(() => users.id),
   runId: uuid("run_id").notNull(),
-  entity: text("entity").$type<"deal" | "contact" | "company" | "task" | "activity" | "email_draft">().notNull(),
+  entity: text("entity").$type<"deal" | "contact" | "company" | "task" | "activity" | "email_draft" | "client_card" | "content_item">().notNull(),
   entityId: uuid("entity_id").notNull(),
   action: text("action").$type<"create" | "update" | "delete">().notNull(),
   before: jsonb("before"),
@@ -304,6 +324,49 @@ export const apiTokens = pgTable("api_tokens", {
   createdAt: createdAt(),
 });
 
+/** Agency mode: one card on a client's board (a task, a deliverable or a piece of content). */
+export const clientCards = pgTable(
+  "client_cards",
+  {
+    id: id(),
+    orgId: uuid("org_id").notNull().references(() => organizations.id),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    column: text("column").$type<"backlog" | "todo" | "doing" | "waiting" | "done">().notNull().default("todo"),
+    kind: text("kind").$type<"task" | "deliverable" | "content" | "meeting">().notNull().default("task"),
+    dueDate: date("due_date"),
+    position: integer("position").notNull().default(0),
+    link: text("link"),
+    createdBy: text("created_by").$type<"ai" | "user">().notNull().default("user"),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("client_cards_company_idx").on(t.companyId)],
+);
+
+/** Marketing content: ideas and drafts for our own channels (companyId null) or for a client. */
+export const contentItems = pgTable("content_items", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  companyId: uuid("company_id").references(() => companies.id, { onDelete: "cascade" }),
+  channel: text("channel").$type<"linkedin_personal" | "linkedin_company" | "article" | "case_study" | "video" | "newsletter" | "website">().notNull().default("linkedin_personal"),
+  title: text("title").notNull(),
+  angle: text("angle"),
+  body: text("body"),
+  /** A designed graphic for the post (SVG markup, 1080 wide), downloadable as PNG in the app. */
+  visualSvg: text("visual_svg"),
+  status: text("status").$type<"idea" | "drafting" | "ready" | "scheduled" | "posted" | "dropped">().notNull().default("idea"),
+  scheduledFor: date("scheduled_for"),
+  postedAt: timestamp("posted_at", { withTimezone: true }),
+  postUrl: text("post_url"),
+  createdBy: text("created_by").$type<"ai" | "user">().notNull().default("user"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Deal = typeof deals.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;
@@ -312,3 +375,5 @@ export type Task = typeof tasks.$inferSelect;
 export type Organization = typeof organizations.$inferSelect;
 export type Contract = typeof contracts.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
+export type ClientCard = typeof clientCards.$inferSelect;
+export type ContentItem = typeof contentItems.$inferSelect;

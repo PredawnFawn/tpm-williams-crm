@@ -7,7 +7,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { visible } from "@/lib/scope";
 import { withDefaults, stageLabel, stageProbability } from "@/lib/settings";
-import { graph } from "@/lib/microsoft";
+import { sendMail } from "@/lib/mail";
 import { isCurrency, type Currency } from "@/lib/format";
 import { buildSchedule, draftReminder, parseSplit } from "@/lib/contracts";
 
@@ -375,7 +375,7 @@ export async function markAllRead() {
   revalidatePath("/", "layout");
 }
 
-/** Sends an approved draft through the user's own Outlook mailbox. Nothing is sent without this tap. */
+/** Sends an approved draft through the user's own mailbox (Outlook or Gmail). Nothing is sent without this tap. */
 export async function sendDraft(f: FormData) {
   const u = await requireUser();
   const id = String(f.get("id"));
@@ -384,16 +384,7 @@ export async function sendDraft(f: FormData) {
   const subject = s(f, "subject") ?? d.subject;
   const body = s(f, "body") ?? d.body;
   const to = s(f, "to") ?? d.to;
-  const message = {
-    subject,
-    body: { contentType: "Text", content: body },
-    toRecipients: to.split(/[;,]/).map((a) => ({ emailAddress: { address: a.trim() } })).filter((r) => r.emailAddress.address),
-  };
-  if (d.replyToMessageId) {
-    await graph(u.id, `/me/messages/${d.replyToMessageId}/reply`, { method: "POST", body: JSON.stringify({ message: { toRecipients: message.toRecipients }, comment: body }) });
-  } else {
-    await graph(u.id, "/me/sendMail", { method: "POST", body: JSON.stringify({ message, saveToSentItems: true }) });
-  }
+  await sendMail(u.id, { to, subject, body, replyToMessageId: d.replyToMessageId });
   await db.update(schema.emailDrafts).set({ status: "sent", sentAt: new Date(), subject, body, to }).where(eq(schema.emailDrafts.id, id));
   if (d.dealId || d.contactId) {
     await db.insert(schema.activities).values({ orgId: u.orgId, userId: u.id, dealId: d.dealId, contactId: d.contactId, type: "email", subject, body });

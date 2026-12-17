@@ -4,12 +4,15 @@ import { db, schema } from "@/db";
 import { requireAdmin } from "@/lib/session";
 import { withDefaults } from "@/lib/settings";
 import { microsoftConfigured } from "@/lib/microsoft";
+import { googleConfigured } from "@/lib/google";
+import { brand, isGoogle, mailName, calendarName } from "@/lib/brand";
+import { agentsOf } from "@/lib/agents";
 import { CURRENCIES, relTime } from "@/lib/format";
 import { PageHeader, Stat } from "@/components/ui";
 import { Field } from "@/components/forms";
 import { SubmitButton } from "@/components/client-forms";
 import { TokenForm } from "@/components/token-form";
-import { inviteUser, revokeToken, saveGeneral, saveIntegrations, saveStages, setUserActive, setUserRole, syncUsersNow, testTeams } from "./actions";
+import { inviteUser, revokeToken, rotateClayToken, saveAgents, saveClay, saveGeneral, saveIntegrations, saveStages, setUserActive, setUserRole, syncUsersNow, testTeams } from "./actions";
 
 export const metadata = { title: "Admin" };
 
@@ -35,12 +38,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   ]);
   const linked = new Set(connected.map((c) => c.userId));
   const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const ag = agentsOf(org.settings);
+  const providerName = isGoogle ? "Google" : "Microsoft";
   const INTEGRATIONS: { key: keyof typeof s.integrations; label: string; desc: string }[] = [
-    { key: "outlookMail", label: "Outlook mail", desc: "Read mail in the CRM inbox, file client emails on deals, send approved drafts." },
-    { key: "outlookCalendar", label: "Outlook calendar", desc: "Show today's meetings on Home." },
+    { key: "outlookMail", label: mailName, desc: "Read mail in the inbox, file client emails on deals, send approved drafts." },
+    { key: "outlookCalendar", label: calendarName, desc: "Show today's meetings on Home." },
+    ...(isGoogle ? [] : ([
     { key: "outlookContacts", label: "Outlook contacts", desc: "Let people import their Outlook contacts." },
     { key: "teams", label: "Microsoft Teams", desc: "File meeting transcripts on deals; post the daily digest and alerts to a channel." },
     { key: "oneDrive", label: "OneDrive and SharePoint", desc: "Save proposals and contracts on deals as links, not attachments." },
+    ] as const)),
   ];
 
   return (
@@ -52,13 +59,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="People" value={users.length} />
         <Stat label="Active" value={users.filter((u) => u.active).length} />
-        <Stat label="Signed in with Microsoft" value={users.filter((u) => linked.has(u.id)).length} />
+        <Stat label={`Signed in with ${providerName}`} value={users.filter((u) => linked.has(u.id)).length} />
         <Stat label="Admins" value={users.filter((u) => u.role === "admin").length} />
       </div>
 
+{isGoogle ? (
+<>
+      <section className="card mb-6 p-6">
+        <h2 className="text-xl font-semibold">Google Workspace</h2>
+        <p className="mt-1 text-sm text-muted">Everyone signs in with their Google account and connects their own Gmail and Calendar. Add people below first, or let anyone at your domain join as a member.</p>
+        <ul className="mt-4 space-y-2">
+          <Status ok={googleConfigured()}>Google sign-in {googleConfigured() ? "is configured (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set)." : "is missing: add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the server settings. See the README."}</Status>
+          <Status ok={Boolean(org.tenantId)}>{org.tenantId ? `Workspace domain: ${org.tenantId}. People from other domains need to be added below.` : "Nobody has signed in with Google yet."}</Status>
+          <Status ok={Boolean(process.env.ANTHROPIC_API_KEY)}>AI assistant {process.env.ANTHROPIC_API_KEY ? "is switched on." : "is off: add ANTHROPIC_API_KEY to the server settings."}</Status>
+        </ul>
+      </section>
+
+</>
+) : (
+<>
       <section className="card mb-6 p-6">
         <h2 className="text-xl font-semibold">Microsoft 365 organization</h2>
-        <p className="mt-1 text-sm text-muted">Connect once as a Microsoft 365 administrator. Every TPM Williams account is added, and nobody has to approve permissions one by one.</p>
+        <p className="mt-1 text-sm text-muted">Connect once as a Microsoft 365 administrator. Every account in the organization is added, and nobody has to approve permissions one by one.</p>
         <ul className="mt-4 space-y-2">
           <Status ok={microsoftConfigured()}>App registration {microsoftConfigured() ? "is configured (MS_CLIENT_ID and MS_CLIENT_SECRET are set)." : "is missing: add MS_CLIENT_ID and MS_CLIENT_SECRET to the server settings. See the README."}</Status>
           <Status ok={Boolean(org.adminConsentAt)}>{org.adminConsentAt ? `Organization connected ${relTime(org.adminConsentAt)} (tenant ${org.tenantId}).` : "Organization not connected yet."}</Status>
@@ -71,12 +93,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
       </section>
 
+</>
+)}
+
       <section className="card mb-6 p-6">
         <h2 className="text-xl font-semibold">People and roles</h2>
         <p className="mt-1 text-sm text-muted">Members see their own deals and email. Managers see everyone&apos;s deals. Admins also manage this page.</p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[760px]">
-            <thead className="border-b border-border"><tr><th className="th">Person</th><th className="th">Department</th><th className="th">Microsoft</th><th className="th">Last sign-in</th><th className="th">Role</th><th className="th">Access</th></tr></thead>
+            <thead className="border-b border-border"><tr><th className="th">Person</th><th className="th">Department</th><th className="th">{providerName}</th><th className="th">Last sign-in</th><th className="th">Role</th><th className="th">Access</th></tr></thead>
             <tbody className="divide-y divide-border">
               {users.map((u) => (
                 <tr key={u.id} className={u.active ? "" : "opacity-50"}>
@@ -102,7 +127,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
         <form action={inviteUser} className="mt-5 flex flex-wrap gap-2">
           <input name="name" placeholder="Name" aria-label="Name" className="input max-w-52" />
-          <input name="email" type="email" required placeholder="name@tpmwilliams.com" aria-label="Email" className="input max-w-64" />
+          <input name="email" type="email" required placeholder={brand.emailPlaceholder} aria-label="Email" className="input max-w-64" />
           <select name="role" className="input w-32" aria-label="Role"><option value="member">Member</option><option value="manager">Manager</option><option value="admin">Admin</option></select>
           <SubmitButton className="btn">Add person</SubmitButton>
         </form>
@@ -117,15 +142,71 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <span><span className="font-medium">{i.label}</span><span className="block text-sm text-muted">{i.desc}</span></span>
             </label>
           ))}
-          <Field label="Teams channel webhook (from a Teams Workflow “Post to a channel when a webhook request is received”)">
-            <input name="teamsWebhookUrl" type="url" defaultValue={s.teamsWebhookUrl ?? ""} placeholder="https://…" className="input" />
-          </Field>
+          {!isGoogle && (
+            <Field label="Teams channel webhook (from a Teams Workflow “Post to a channel when a webhook request is received”)">
+              <input name="teamsWebhookUrl" type="url" defaultValue={s.teamsWebhookUrl ?? ""} placeholder="https://…" className="input" />
+            </Field>
+          )}
           <div className="flex gap-3">
             <SubmitButton>Save integrations</SubmitButton>
             {s.teamsWebhookUrl && <button formAction={testTeams} className="btn">Send a test to Teams</button>}
           </div>
         </form>
       </section>
+
+      <section className="card mb-6 p-6">
+        <h2 className="text-xl font-semibold">Clay</h2>
+        <p className="mt-1 text-sm text-muted">Send companies and people to a Clay table to find emails, phone numbers and company data. Clay sends the results back here on its own.</p>
+        <form action={saveClay} className="mt-4 flex flex-wrap gap-2">
+          <input name="clayWebhookUrl" type="url" defaultValue={s.clayWebhookUrl ?? ""} placeholder="Clay table webhook address (https://api.clay.com/…)" aria-label="Clay webhook" className="input min-w-80 flex-1" />
+          <SubmitButton className="btn">Save</SubmitButton>
+        </form>
+        {s.clayInboundToken && (
+          <div className="mt-4 text-sm">
+            <p className="label">Return link (paste into the Clay table&apos;s HTTP API column, method POST, body = the row as JSON)</p>
+            <code className="block break-all rounded-lg bg-surface-2 px-3 py-2">{`${appUrl}/api/integrations/clay?token=${s.clayInboundToken}`}</code>
+            <form action={rotateClayToken} className="mt-2"><button className="btn-ghost">Replace the return link</button></form>
+          </div>
+        )}
+        <details className="mt-4 text-sm text-muted">
+          <summary className="cursor-pointer">How to set it up in Clay</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>In Clay, create a table and choose <b>Import → Webhook</b>. Copy its webhook address and paste it above.</li>
+            <li>Add the enrichments you want (work email, phone, LinkedIn, headcount…).</li>
+            <li>Add a column <b>HTTP API</b>, method <b>POST</b>, URL = the return link above, body = the whole row as JSON. Set it to run when the enrichments finish.</li>
+            <li>In the CRM, ask the assistant: “send the new leads to Clay”.</li>
+          </ol>
+        </details>
+      </section>
+
+      {brand.modules.clients && (
+        <section className="card mb-6 p-6">
+          <h2 className="text-xl font-semibold">AI agents</h2>
+          <p className="mt-1 text-sm text-muted">They work in the background every morning around {String(s.autopilotHour).padStart(2, "0")}:00. They only draft: nothing is sent or posted without your tap.</p>
+          <form action={saveAgents} className="mt-4 space-y-4">
+            {[
+              { key: "outboundSync", label: "Outbound sync", desc: `Every hour: emails you send from ${mailName} become contacts, companies and deals; when someone replies, the deal moves to Replied and you get a notification.`, on: ag.outboundSync },
+              { key: "followups", label: "Follow-up agent", desc: "Prospects who have not replied get a short follow-up drafted in your style, waiting in Inbox → CRM drafts.", on: ag.followups },
+              { key: "briefing", label: "Morning briefing", desc: "One list of today's tasks, client work due, replies and drafts, in the bell and by email to yourself.", on: ag.briefing },
+              { key: "content", label: "Content agent", desc: "Once a week: three LinkedIn posts with visuals for you, and ideas for each active client.", on: ag.content },
+            ].map((a) => (
+              <label key={a.key} className="flex items-start gap-3">
+                <input type="checkbox" name={a.key} defaultChecked={a.on} className="mt-1 h-4 w-4 accent-rose-500" />
+                <span><span className="font-medium">{a.label}</span><span className="block text-sm text-muted">{a.desc}</span></span>
+              </label>
+            ))}
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Follow up after (days without a reply)"><input name="followupDays" type="number" min="1" max="30" defaultValue={ag.followupDays} className="input" /></Field>
+              <Field label="Content day">
+                <select name="contentWeekday" defaultValue={ag.contentWeekday} className="input">
+                  {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => <option key={d} value={i}>{d}</option>)}
+                </select>
+              </Field>
+            </div>
+            <SubmitButton>Save agents</SubmitButton>
+          </form>
+        </section>
+      )}
 
       <section className="card mb-6 p-6">
         <h2 className="text-xl font-semibold">Claude connection (MCP)</h2>

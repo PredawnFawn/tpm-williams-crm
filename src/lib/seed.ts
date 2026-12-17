@@ -4,6 +4,7 @@
  */
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { brand } from "@/lib/brand";
 import { DEFAULT_SETTINGS } from "./settings";
 
 const day = 86400000;
@@ -13,12 +14,12 @@ const inDays = (d: number) => new Date(Date.now() + d * day).toISOString().slice
 export async function seedDemo(adminEmail: string, opts: { clear?: boolean } = {}): Promise<string> {
   const email = adminEmail.toLowerCase();
   let org = await db.query.organizations.findFirst();
-  if (!org) [org] = await db.insert(schema.organizations).values({ name: "TPM Williams", settings: DEFAULT_SETTINGS }).returning();
+  if (!org) [org] = await db.insert(schema.organizations).values({ name: brand.name, settings: DEFAULT_SETTINGS }).returning();
   let user = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
   if (!user) [user] = await db.insert(schema.users).values({ orgId: org.id, email, name: "Super admin", role: "admin" }).returning();
 
   if (opts.clear) {
-    for (const t of [schema.aiChanges, schema.aiRuns, schema.emailDrafts, schema.activities, schema.tasks, schema.payments, schema.contracts, schema.forecastSnapshots, schema.notifications, schema.deals, schema.contacts, schema.companies, schema.templates]) {
+    for (const t of [schema.clientCards, schema.contentItems, schema.aiChanges, schema.aiRuns, schema.emailDrafts, schema.activities, schema.tasks, schema.payments, schema.contracts, schema.forecastSnapshots, schema.notifications, schema.deals, schema.contacts, schema.companies, schema.templates]) {
       await db.delete(t).where(eq(t.orgId, org.id));
     }
     return "Demo data cleared.";
@@ -26,6 +27,7 @@ export async function seedDemo(adminEmail: string, opts: { clear?: boolean } = {
   if (await db.query.companies.findFirst({ where: eq(schema.companies.orgId, org.id) })) {
     return "Data already exists; not seeding.";
   }
+  if (brand.modules.clients) return seedAgency(org.id, user.id, email);
 
   const base = { orgId: org.id, ownerId: user.id };
   const cos = await db.insert(schema.companies).values([
@@ -104,7 +106,31 @@ export async function seedDemo(adminEmail: string, opts: { clear?: boolean } = {
     { orgId: org.id, weekStart: inDays(-21), openValue: "780000", weighted: "352000", openDeals: 5, byStage: {} },
     { orgId: org.id, weekStart: inDays(-14), openValue: "865000", weighted: "471000", openDeals: 5, byStage: {} },
   ]);
-  await db.insert(schema.notifications).values({ orgId: org.id, userId: user.id, title: "Welcome to the TPM Williams CRM", body: "This is demo data. Clear it with: npm run seed -- --clear", link: "/admin" });
+  await db.insert(schema.notifications).values({ orgId: org.id, userId: user.id, title: `Welcome to ${brand.appName}`, body: "This is demo data. Clear it with: npm run seed -- --clear", link: "/admin" });
 
   return `Seeded demo data for ${email}.`;
+}
+
+/**
+ * Agency mode starts from real data rather than a demo: the current clients (from the website's
+ * client list) with empty boards, and the outbound email as a template. Leads come from the
+ * person's own list, Gmail and AI research.
+ */
+async function seedAgency(orgId: string, userId: string, email: string) {
+  const clients = [
+    { name: "TPM Williams", domain: "tpmwilliams.com", industry: "Cost consultancy and project management" },
+    { name: "VeraLeap", domain: null, industry: null },
+    { name: "Ferrum Trading", domain: null, industry: null },
+    { name: "HPM Materials", domain: null, industry: null },
+    { name: "Resimo", domain: null, industry: null },
+  ];
+  const rows = await db.insert(schema.companies).values(clients.map((c) => ({ orgId, ownerId: userId, ...c, clientStatus: "active" as const, notes: "Client (from the website's client list). Add the website so emails show on the board." }))).returning();
+  await db.insert(schema.clientCards).values(rows.map((c) => ({ orgId, companyId: c.id, assigneeId: userId, title: "Fill this board: add what's in progress, waiting and due", column: "todo" as const, kind: "task" as const })));
+  await db.insert(schema.templates).values({
+    orgId, ownerId: userId, scope: "team", category: "Cold outbound", name: "An idea for your website",
+    subject: "An idea for the {{company}} website",
+    body: "Hi {{first_name}},\n\nI had a look through your website. {{specific_compliment}}, and there are a few areas where the website could be modernised and brought in line with where the industry is today.\n\nI run Al Jindi Advisory in Dubai. We act as the in-house marketing team for established companies: website, LinkedIn, and how leadership shows up online.\n\nIf it is useful, I would be happy to put together a redesign concept for your website, free of charge, and walk you through it in a short online meeting. Would that be of interest?\n\nBest regards,\n{{my_name}}",
+  });
+  await db.insert(schema.notifications).values({ orgId, userId, title: `Welcome to ${brand.appName}`, body: "Your five clients are set up with empty boards. Next: teach the Company brain, import your leads, and connect Gmail by signing in with Google.", link: "/brain" });
+  return `Set up ${rows.length} clients for ${email}.`;
 }

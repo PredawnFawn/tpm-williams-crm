@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { count, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { decodeIdToken, exchangeCode, saveTokens } from "@/lib/microsoft";
+import { decodeGoogleIdToken, googleExchangeCode, saveGoogleTokens } from "@/lib/google";
+import { brand, isGoogle } from "@/lib/brand";
 import { createSession } from "@/lib/session";
 import { audit, getOrCreateOrg } from "@/lib/org";
 
@@ -22,24 +24,37 @@ export async function GET(req: Request) {
 
   let tokens;
   try {
-    tokens = await exchangeCode(code);
+    tokens = isGoogle ? await googleExchangeCode(code) : await exchangeCode(code);
   } catch (e) {
     return fail(req, (e as Error).message);
   }
-  if (!tokens.id_token) return fail(req, "Microsoft did not return an identity token.");
-  const claims = decodeIdToken(tokens.id_token);
+  if (!tokens.id_token) return fail(req, "The sign-in did not return an identity token.");
+  const claims = isGoogle ? decodeGoogleIdToken(tokens.id_token) : decodeIdToken(tokens.id_token);
   const email = (claims.email || claims.preferred_username || "").toLowerCase();
-  if (!email) return fail(req, "Your Microsoft account has no email address.");
-  const tenantId = claims.tid;
+  if (!email) return fail(req, "Your account has no email address.");
+  if (isGoogle && String(claims.email_verified) === "false") return fail(req, "Your Google email address is not verified.");
   const domain = email.split("@")[1];
+  // Microsoft: the Entra tenant. Google: the Workspace domain ("hd"), or the email domain for personal accounts.
+  const tenantId = isGoogle ? claims.hd || domain : claims.tid;
 
+  if (isGoogle && process.env.GOOGLE_WORKSPACE_DOMAIN && tenantId !== process.env.GOOGLE_WORKSPACE_DOMAIN) {
+    return fail(req, `Use your ${process.env.GOOGLE_WORKSPACE_DOMAIN} Google account to sign in.`);
+  }
   const { org } = await getOrCreateOrg({ tenantId, domain });
   if (org.tenantId && org.tenantId !== tenantId) {
-    return fail(req, "Use your TPM Williams Microsoft 365 account to sign in.");
+    const known = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
+    // People an admin added by hand may sign in from another domain (for example a freelancer).
+    if (!known || !known.active) return fail(req, `Use your ${brand.name} ${isGoogle ? "Google" : "Microsoft 365"} account to sign in.`);
   }
 
+  // ADMIN_EMAILS (comma-separated) are always admins, even if someone else signed in first.
+  const named = (process.env.ADMIN_EMAILS || "").toLowerCase().split(",").map((x) => x.trim()).includes(email);
   let user = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
-  if (user && !user.active) return fail(req, "Your CRM access is switched off. Ask a TPM Williams admin.");
+  if (user && named && user.role !== "admin") {
+    await db.update(schema.users).set({ role: "admin", active: true }).where(eq(schema.users.id, user.id));
+    user = { ...user, role: "admin", active: true };
+  }
+  if (user && !user.active) return fail(req, "Your CRM access is switched off. Ask an admin.");
   if (!user) {
     const [{ n }] = await db.select({ n: count() }).from(schema.users).where(eq(schema.users.orgId, org.id));
     // The very first person to sign in becomes the admin.
@@ -49,17 +64,18 @@ export async function GET(req: Request) {
         orgId: org.id,
         email,
         name: claims.name || email,
-        msOid: claims.oid,
-        role: n === 0 ? "admin" : "member",
+        msOid: isGoogle ? claims.sub : claims.oid,
+        role: n === 0 || named ? "admin" : "member",
       })
       .returning();
-    await audit(org.id, user.id, "user.joined", `${email} signed in for the first time${n === 0 ? " and became admin" : ""}`);
+    await audit(org.id, user.id, "user.joined", `${email} signed in for the first time${n === 0 || named ? " and became admin" : ""}`);
   }
   await db
     .update(schema.users)
-    .set({ lastLoginAt: sql`now()`, msOid: claims.oid, name: claims.name || user.name })
+    .set({ lastLoginAt: sql`now()`, msOid: isGoogle ? claims.sub : claims.oid, name: claims.name || user.name })
     .where(eq(schema.users.id, user.id));
-  await saveTokens(user.id, tokens);
+  if (isGoogle) await saveGoogleTokens(user.id, tokens);
+  else await saveTokens(user.id, tokens);
   await createSession(user.id);
   return NextResponse.redirect(new URL("/", req.url));
 }

@@ -93,5 +93,24 @@ export const MIGRATIONS: { tag: string; when: number; hash: string; statements: 
       "CREATE INDEX \"payments_contract_idx\" ON \"payments\" USING btree (\"contract_id\");",
       "CREATE INDEX \"payments_due_idx\" ON \"payments\" USING btree (\"due_date\");"
     ]
+  },
+  {
+    "tag": "0003_agency_mode",
+    "when": 1797525911574,
+    "hash": "f47d239911aa061ea9400dfda5e5c7103023a956961724663372b24812ace10c",
+    "statements": [
+      "CREATE TABLE \"client_cards\" (\n\t\"id\" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t\"org_id\" uuid NOT NULL,\n\t\"company_id\" uuid NOT NULL,\n\t\"assignee_id\" uuid,\n\t\"title\" text NOT NULL,\n\t\"description\" text,\n\t\"column\" text DEFAULT 'todo' NOT NULL,\n\t\"kind\" text DEFAULT 'task' NOT NULL,\n\t\"due_date\" date,\n\t\"position\" integer DEFAULT 0 NOT NULL,\n\t\"link\" text,\n\t\"created_by\" text DEFAULT 'user' NOT NULL,\n\t\"done_at\" timestamp with time zone,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"updated_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+      "CREATE TABLE \"content_items\" (\n\t\"id\" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t\"org_id\" uuid NOT NULL,\n\t\"company_id\" uuid,\n\t\"channel\" text DEFAULT 'linkedin_personal' NOT NULL,\n\t\"title\" text NOT NULL,\n\t\"angle\" text,\n\t\"body\" text,\n\t\"visual_svg\" text,\n\t\"status\" text DEFAULT 'idea' NOT NULL,\n\t\"scheduled_for\" date,\n\t\"posted_at\" timestamp with time zone,\n\t\"post_url\" text,\n\t\"created_by\" text DEFAULT 'user' NOT NULL,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"updated_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+      "ALTER TABLE \"companies\" ADD COLUMN \"client_status\" text;",
+      "ALTER TABLE \"companies\" ADD COLUMN \"linkedin\" text;",
+      "ALTER TABLE \"contacts\" ADD COLUMN \"linkedin\" text;",
+      "ALTER TABLE \"contacts\" ADD COLUMN \"source\" text;",
+      "ALTER TABLE \"client_cards\" ADD CONSTRAINT \"client_cards_org_id_organizations_id_fk\" FOREIGN KEY (\"org_id\") REFERENCES \"public\".\"organizations\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"client_cards\" ADD CONSTRAINT \"client_cards_company_id_companies_id_fk\" FOREIGN KEY (\"company_id\") REFERENCES \"public\".\"companies\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "ALTER TABLE \"client_cards\" ADD CONSTRAINT \"client_cards_assignee_id_users_id_fk\" FOREIGN KEY (\"assignee_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE set null ON UPDATE no action;",
+      "ALTER TABLE \"content_items\" ADD CONSTRAINT \"content_items_org_id_organizations_id_fk\" FOREIGN KEY (\"org_id\") REFERENCES \"public\".\"organizations\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"content_items\" ADD CONSTRAINT \"content_items_company_id_companies_id_fk\" FOREIGN KEY (\"company_id\") REFERENCES \"public\".\"companies\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE INDEX \"client_cards_company_idx\" ON \"client_cards\" USING btree (\"company_id\");"
+    ]
   }
 ];

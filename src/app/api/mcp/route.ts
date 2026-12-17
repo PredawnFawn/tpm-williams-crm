@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { crmTools, runCrmTool } from "@/lib/ai";
+import { brand } from "@/lib/brand";
 import { withDefaults } from "@/lib/settings";
 import type { CurrentUser } from "@/lib/session";
 
@@ -39,8 +40,8 @@ async function handle(user: CurrentUser, msg: Rpc) {
       return ok({
         protocolVersion: (msg.params?.protocolVersion as string) || "2025-06-18",
         capabilities: { tools: {} },
-        serverInfo: { name: "tpm-williams-crm", title: "TPM Williams CRM", version: "0.1.0" },
-        instructions: "TPM Williams CRM. Search before creating records. Emails can only be drafted; a person sends them from the CRM. Every change is logged and can be undone in the CRM under Assistant.",
+        serverInfo: { name: `${brand.key}-crm`, title: brand.appName, version: "0.2.0" },
+        instructions: `${brand.appName}. Search before creating records. Read get_company_brain before writing outreach or content. Emails can only be drafted; a person sends them from the CRM. Every change is logged and can be undone in the CRM under Assistant.`,
       });
     case "ping":
       return ok({});

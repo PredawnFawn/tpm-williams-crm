@@ -1,6 +1,7 @@
 import "server-only";
 import { asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { brand } from "@/lib/brand";
 import { DEFAULT_SETTINGS } from "./settings";
 import { graphApp } from "./microsoft";
 
@@ -11,7 +12,7 @@ export async function getOrCreateOrg(opts: { tenantId?: string | null; domain?: 
     });
     if (byTenant) return { org: byTenant, created: false };
   }
-  // Single-company deployment: there is exactly one organization (TPM Williams).
+  // Single-company deployment: there is exactly one organization.
   const first = await db.query.organizations.findFirst({ orderBy: asc(schema.organizations.createdAt) });
   if (first) {
     if (!first.tenantId && opts.tenantId) {
@@ -25,7 +26,7 @@ export async function getOrCreateOrg(opts: { tenantId?: string | null; domain?: 
   const [org] = await db
     .insert(schema.organizations)
     .values({
-      name: "TPM Williams",
+      name: brand.name,
       tenantId: opts.tenantId ?? null,
       primaryDomain: opts.domain ?? null,
       settings: DEFAULT_SETTINGS,
