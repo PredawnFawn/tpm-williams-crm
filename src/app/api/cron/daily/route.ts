@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
+import { hasBearer } from "@/lib/bearer";
 import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { syncOrganizationUsers } from "@/lib/org";
@@ -19,10 +19,7 @@ export const maxDuration = 300;
  * renewal flags, weekly forecast snapshot and data-health note, AI autopilot, Teams digest.
  */
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET ?? "";
-  const given = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
-  const a = Buffer.from(given), b = Buffer.from(secret);
-  if (!secret || a.length !== b.length || !timingSafeEqual(a, b)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!hasBearer(req, process.env.CRON_SECRET)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const force = new URL(req.url).searchParams.get("force") === "1";
   const report: Record<string, unknown> = {};

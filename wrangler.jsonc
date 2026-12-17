@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tpm-williams-crm-test",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "tpm-williams-crm-test" }],
+  "observability": { "enabled": true },
+  // Postgres through Hyperdrive. Create with:
+  //   npx wrangler hyperdrive create tpm-crm-test --connection-string="postgres://..."
+  // and put the id it prints here. The local string is only used by `npm run cf:preview`.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      "localConnectionString": "postgres://crm:crm@localhost:5432/crm"
+    }
+  ],
+  // Hourly job: task reminders every hour, the daily autopilot at the hour set in Admin.
+  "triggers": { "crons": ["0 * * * *"] }
+}

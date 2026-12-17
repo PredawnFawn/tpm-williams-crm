@@ -7,6 +7,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "TPM Williams CRM", template: "%s · TPM Williams CRM" },
+  icons: { icon: "/icon.png" },
   description: "AI-native CRM for TPM Williams, connected to Microsoft 365.",
 };
 
