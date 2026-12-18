@@ -20,11 +20,11 @@
     "ADMIN_EMAILS": "mick@aljindiadvisory.com",
     "GOOGLE_WORKSPACE_DOMAIN": "aljindiadvisory.com"
   },
-  // Its own Postgres database, through its own Hyperdrive config.
+  // Its own Postgres database (Neon project "aljindi"), through the Hyperdrive config "aljindi-test".
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "HYPERDRIVE_ID_PENDING",
+      "id": "3c3b65c29e5242d392f68cd3951fd6c7",
       "localConnectionString": "postgres://crm:crm@localhost:5432/crm"
     }
   ],
