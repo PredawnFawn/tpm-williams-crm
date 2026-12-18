@@ -20,6 +20,8 @@ export type Brand = {
   /** A logo image pair for light and dark themes, or null to draw the text wordmark. */
   logo: { light: string; dark: string; ratio: number } | null;
   wordmark: { main: string; accent: string };
+  /** Brand colours in words, for AI-made visuals. */
+  palette: string;
   loginHeadline: [string, string];
   loginBlurb: string;
   emailPlaceholder: string;
@@ -68,6 +70,7 @@ const BRANDS: Record<BrandKey, Brand> = {
     auth: "microsoft",
     logo: { light: "/logo-light.png", dark: "/logo-dark.png", ratio: 498 / 800 },
     wordmark: { main: "TPM", accent: "Williams" },
+    palette: "TPM Williams red #b12732 with black #14141b and white; red is the accent, never the background of large areas.",
     loginHeadline: ["Tell it what happened.", "It moves the deal."],
     loginBlurb: "Your pipeline, run by an AI that does the updates itself. Every change can be undone, and no email goes out without your tap.",
     emailPlaceholder: "name@tpmwilliams.com",
@@ -94,6 +97,7 @@ const BRANDS: Record<BrandKey, Brand> = {
     auth: "google",
     logo: null,
     wordmark: { main: "Al Jindi", accent: "Advisory" },
+    palette: "Night #0a0c14 or paper #f3f4f7 backgrounds, ink #0a0c14 / white text, grey #868b9c for secondary text, and electric blue #2b4bff as the single accent (a short bar, underline or highlight). Clean, modern, lots of space, font Inter Tight.",
     loginHeadline: ["Win the client.", "Run the work."],
     loginBlurb: "Pipeline, client boards, content and outbound in one place, with AI agents that do the busywork. Nothing is sent or posted without your tap.",
     emailPlaceholder: "name@aljindiadvisory.com",

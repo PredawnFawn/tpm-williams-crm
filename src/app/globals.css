@@ -33,30 +33,48 @@
   --color-teal-300: #0f766e;
 }
 
-/* Al Jindi Advisory: ink and brass instead of TPM Williams red. The rose/red utility shades used for
-   accents across the app are pointed at brass tones, so components stay the same for both brands. */
+/* Al Jindi Advisory, as on aljindiadvisory.com: night #0a0c14, paper #f3f4f7 and one electric blue
+   accent #2b4bff. The rose/red utility shades used for accents across the app point at blue tones,
+   so components stay the same for both brands. */
 [data-brand="aljindi"] {
-  --accent: #8a6a2b;
-  --accent-hover: #735723;
-  --accent-soft: #d6b46a;
-  --glow: rgba(214, 180, 106, 0.2);
-  --color-rose-300: #e0c588;
-  --color-rose-400: #d6b46a;
-  --color-rose-500: #b8913f;
-  --color-red-500: #8a6a2b;
-  --color-red-700: #5e471b;
+  --background: #0a0c14;
+  --surface: #12151f;
+  --surface-2: #1a1e2b;
+  --border: #252a3a;
+  --foreground: #f3f4f7;
+  --muted: #868b9c;
+  --accent: #2b4bff;
+  --accent-hover: #1f3ae6;
+  --accent-soft: #9fb0ff;
+  --glow: rgba(43, 75, 255, 0.18);
+  --color-rose-300: #9fb0ff;
+  --color-rose-400: #7d92ff;
+  --color-rose-500: #5671ff;
+  --color-red-500: #2b4bff;
+  --color-red-700: #0d1a7a;
 }
 [data-brand="aljindi"][data-theme="light"] {
-  --accent-soft: #8a6a2b;
-  --glow: rgba(138, 106, 43, 0.07);
-  --color-rose-300: #7a5a1e;
-  --color-rose-400: #8a6a2b;
-  --color-rose-500: #8a6a2b;
+  --background: #f3f4f7;
+  --surface: #ffffff;
+  --surface-2: #e9ebf0;
+  --border: #dcdfe7;
+  --foreground: #0a0c14;
+  --muted: #4a4f60;
+  --accent-soft: #2b4bff;
+  --glow: rgba(43, 75, 255, 0.07);
+  --color-rose-300: #0d1a7a;
+  --color-rose-400: #2b4bff;
+  --color-rose-500: #2b4bff;
 }
 [data-brand="aljindi"] .orb {
-  background: radial-gradient(circle at 35% 35%, #fff7e6 0%, #d6b46a 38%, #5b6b8c 75%, #141a2e 100%);
-  box-shadow: 0 0 80px rgba(214, 180, 106, 0.35);
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #c9d2ff 30%, #2b4bff 70%, #0a0c14 100%);
+  box-shadow: 0 0 80px rgba(43, 75, 255, 0.35);
 }
+/* The website is flat night, not a starry sky: a plain backdrop with one soft blue glow. */
+[data-brand="aljindi"] body::before {
+  background: radial-gradient(900px 520px at 85% -10%, var(--glow), transparent 62%), var(--background);
+}
+[data-brand="aljindi"] body::after { display: none; }
 
 .only-light { display: none; }
 [data-theme="light"] .only-light { display: block; }

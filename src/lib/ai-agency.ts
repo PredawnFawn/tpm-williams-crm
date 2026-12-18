@@ -130,7 +130,7 @@ export function agencyTools(): Anthropic.Tool[] {
       {
         name: "create_content",
         description:
-          "Save a content idea or draft: a LinkedIn post, article, case study, video script or newsletter. companyId is the client it is for; leave it out for our own channels. Always include a visual for LinkedIn posts: visualSvg is a complete standalone SVG, width 1080 and height 1350 (portrait) or 1080x1080, using only <svg>, <rect>, <circle>, <line>, <path>, <polygon>, <g>, <text>, <tspan>, <defs>, <linearGradient>, <stop>. Use the brand colours, generous margins, at most ~25 words of large, legible text (headline 64-96px), and a small brand name in a corner. No images, scripts, foreignObject or external fonts (use font-family=\"Inter, Helvetica, Arial, sans-serif\").",
+          "Save a content idea or draft: a LinkedIn post, article, case study, video script or newsletter. companyId is the client it is for; leave it out for our own channels. Always include a visual for LinkedIn posts: visualSvg is a complete standalone SVG, width 1080 and height 1350 (portrait) or 1080x1080, using only <svg>, <rect>, <circle>, <line>, <path>, <polygon>, <g>, <text>, <tspan>, <defs>, <linearGradient>, <stop>. Use the brand colours (" + brand.palette + "), generous margins, at most ~25 words of large, legible text (headline 64-96px), and a small brand name in a corner. No images, scripts, foreignObject or external fonts (use font-family=\"Inter, Helvetica, Arial, sans-serif\").",
         input_schema: {
           type: "object",
           properties: {
